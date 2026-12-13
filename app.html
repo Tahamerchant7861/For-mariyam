@@ -126,6 +126,8 @@
           <select id="o_topic"><option value="auto" selected>Auto-detect from the lesson</option><option value="maths">Maths (chalkboard, numbers)</option><option value="plants">Plants (garden)</option><option value="animals">Animals (jungle)</option><option value="space">Sun, Moon &amp; Space</option><option value="water">Water (sea, rain)</option><option value="english">English (ABC blocks, notebook)</option><option value="body">My Body &amp; Health</option><option value="food">Food (fruits, kitchen)</option><option value="home">My Home &amp; Family</option><option value="transport">Transport (bus, car, road)</option><option value="general">General (rainbow)</option></select></div>
         <div><label>Fun cartoon pictures made by free AI</label>
           <select id="o_ai"><option value="on" selected>On – make cartoons from the lesson (slower)</option><option value="off">Off</option></select></div>
+        <div class="opt"><label>AI key (optional, free from enter.pollinations.ai – makes AI cartoons faster and more reliable)</label>
+          <input id="o_aikey" type="text" placeholder="pk_… (leave empty to try without a key)" autocomplete="off" spellcheck="false"></div>
         <div><label>Picture style</label>
           <select id="o_style"><option value="mix" selected>Mixed: real photos of things + fun pictures for ideas</option><option value="cartoon">Mostly cartoons / illustrations</option><option value="photo">Real photos only</option></select></div>
         <div class="opt"><label>Cartoon friend on the first and last slide</label>
@@ -1354,7 +1356,7 @@ const EMO_TOPIC = {"plants":["1f331","1f333","1f33b"],"animals":["1f418","1f981"
 const TOON_BASE = 'https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/';
 const TOONIMG = {};
 function toonImg(cp) {
-  if (!TOONIMG[cp]) TOONIMG[cp] = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => { delete TOONIMG[cp]; rej(new Error('toon')); }; im.src = TOON_BASE + cp + '.webp'; });
+  if (!TOONIMG[cp]) TOONIMG[cp] = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); let alt = false; im.onerror = () => { if (!alt) { alt = true; im.src = 'https://unpkg.com/@lobehub/fluent-emoji-3d@1.1.0/assets/' + cp + '.webp'; return; } delete TOONIMG[cp]; rej(new Error('toon')); }; im.src = TOON_BASE + cp + '.webp'; });
   return TOONIMG[cp];
 }
 function toonWordsOf(text) { return (text || '').toLowerCase().split(/[^a-z]+/).filter(w => EMO[w]); }
@@ -1482,15 +1484,21 @@ function aiPromptFor(s, slot, role) {
   const things = keyWords(slot.q).join(' and ');
   return `A picture of ${things || clean(s.heading)} that shows this idea: ${clean(sent)}. ${fl}, ${style}`;
 }
-function aiUrl(prompt, seed) { return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=600&seed=${seed}&model=flux&nologo=true&safe=true`; }
+function aiKey() { const e = $('#o_aikey'); let k = e ? e.value.trim() : ''; try { if (k) localStorage.setItem('formariyam_aikey', k); else if (e && !e.dataset.loaded) { e.dataset.loaded = 1; k = localStorage.getItem('formariyam_aikey') || ''; e.value = k; } } catch (er) {} return k; }
+setTimeout(() => { try { aiKey(); } catch (e) {} }, 0);
+function aiUrl(prompt, seed) {
+  const k = aiKey();
+  if (k) return `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?model=flux&width=800&height=600&seed=${seed}&nologo=true&safe=true&key=${encodeURIComponent(k)}`;
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=600&seed=${seed}&model=flux&nologo=true&safe=true`;
+}
 async function aiGenerate(job) {
   const slot = job.slot;
-  for (let tries = 0; tries < 3; tries++) {
-    const wait = 15500 - (Date.now() - AI.last); if (wait > 0) await sleep(wait);
+  for (let tries = 0; tries < 2; tries++) {
+    const wait = (aiKey() ? 2500 : 15500) - (Date.now() - AI.last); if (wait > 0) await sleep(wait);
     AI.last = Date.now();
     slot.aiSeed = (slot.aiSeed || Math.floor(Math.random() * 90000) + 1000) + 1;
     try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 120000);
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 60000);
       let r;
       try { r = await fetch(aiUrl(job.prompt, slot.aiSeed), { mode: 'cors', signal: ctl.signal }); }
       catch (e1) { r = await fetch('https://wsrv.nl/?url=' + encodeURIComponent(aiUrl(job.prompt, slot.aiSeed)) + '&output=jpg', { mode: 'cors', signal: ctl.signal }); }
@@ -1509,7 +1517,7 @@ async function aiGenerate(job) {
 function aiQueue(s, slot, role, opts = {}) { AI.q[opts.front ? 'unshift' : 'push']({ s, slot, role, prompt: aiPromptFor(s, slot, role), keep: !!opts.keep, manual: !!opts.manual }); AI.total++; aiRun(); }
 function aiStatus() {
   const el = $('#aiStatus'); if (!el) return;
-  if (AI.off) { el.textContent = 'Free AI pictures are not available right now; the other pictures are kept.'; return; }
+  if (AI.off) { el.textContent = aiKey() ? 'The AI drawing service did not answer with this key. The built-in cartoons are used instead.' : 'The free AI drawing service did not answer (it may now need a free key from enter.pollinations.ai). The built-in cartoons are used instead.'; return; }
   const left = AI.q.length + (AI.busy ? 1 : 0);
   el.textContent = left ? `✨ Making fun cartoon pictures: ${AI.done} ready, ${left} to go (about ${Math.ceil(left * 17 / 60)} min). You can download any time.` : (AI.done ? `✨ ${AI.done} cartoon pictures made. Tap a picture for a new one, or ◀ ▶ to go back and forward.` : '');
 }
@@ -1524,7 +1532,7 @@ async function aiRun() {
       if (job.keep && job.slot.img && !job.manual && (job.slot.img.src === 'book' || opt().style === 'photo')) { job.slot.hist = job.slot.hist || [job.slot.img]; if (!job.slot.hist.includes(job.slot.img)) job.slot.hist.push(job.slot.img); job.slot.hist.push(im); if (job.slot.hi == null) job.slot.hi = job.slot.hist.indexOf(job.slot.img); }
       else setSlotImg(job.slot, im, job.manual);
       AI.done++; AI.fail = 0;
-    } catch (e) { AI.fail++; if (job.manual) flash('The free AI picture service did not answer this time. Tap again later, or use ⤒ / 🔍 / G.'); if (AI.fail >= 4 && !AI.done) { AI.off = true; } }
+    } catch (e) { AI.fail++; if (job.manual) flash('The free AI picture service did not answer this time. Tap again later, or use ⤒ / 🔍 / G.'); if (AI.fail >= 3 && !AI.done) { AI.off = true; AI.q.forEach(j => j.slot.aiLoading = false); AI.q.length = 0; } }
     job.slot.aiLoading = false;
     renderAll(); aiStatus();
   }
