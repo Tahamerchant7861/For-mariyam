@@ -1183,6 +1183,7 @@ function attachSlots() {
       const pg = pageImgFor(s.crop.page);
       s.slots = [{ q: '', fixed: true, cands: [], i: 0, img: cropToData(pg, { x0: s.crop.x0, x1: Math.min(pg.w, s.crop.x1), y0: s.crop.y0, y1: Math.min(pg.h, s.crop.y1) }, 1800) }];
     } else s.slots = [];
+    (s.slots || []).forEach(sl => { if (!sl.exact) sl.ctx = (s.sentences || []).join(' ') + ' ' + (s.context || '') + ' ' + (s.heading || s.title || ''); });
   }
 }
 function bookPicFor(s) {
@@ -1242,9 +1243,9 @@ const stem = w => { w = w.toLowerCase(); if (w.length < 4) return w; if (/ies$/.
 const QSKIP = /^(the|and|for|with|cartoon|clipart|illustration|kids|children|drawing|photo|picture|useful|uses|use|things|thing|ways|many|some|other|others|people|our|their|happy|good|nice|special|celebrating|dioxide)$/;
 function keyWords(q) { const all = (q || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && !QSKIP.test(w)); const noPlant = all.filter(w => !/^plants?$/.test(w)); return noPlant.length ? noPlant : all; }
 function mustWords(q) { return keyWords(q).map(stem); }
-function aboutAll(meta, words) { const m = meta.toLowerCase(); if (PEOPLE.test(m) || BADWORDS.test(m) || CHARACTERS.test(m)) return false; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return words.every(w => st.includes(' ' + w) || m.includes(w)); }
+function aboutAll(meta, words) { const m = meta.toLowerCase(); if (PEOPLE.test(m) || BADWORDS.test(m)) return false; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return words.every(w => st.includes(' ' + w) || m.includes(w)); }
 const TOPIC_NOUN = { plants: 'plant', animals: 'animal', space: 'space', water: 'water', food: 'food', home: 'family', transport: 'vehicle', body: 'body' };
-function aboutIt(meta, q) { const m = meta.toLowerCase(), ws = mustWords(q); if (PEOPLE.test(m) || BADWORDS.test(m) || CHARACTERS.test(m)) return false; if (!ws.length) return true; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return st.includes(' ' + ws[0]) || m.includes(ws[0]); }
+function aboutIt(meta, q) { const m = meta.toLowerCase(), ws = mustWords(q); if (PEOPLE.test(m) || BADWORDS.test(m)) return false; if (!ws.length) return true; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return st.includes(' ' + ws[0]) || m.includes(ws[0]); }
 async function srcCommons(q, draw, all) {
   const main = mustWords(q)[0] || q;
   const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(q + (draw ? ' filetype:drawing' : ' filetype:bitmap'))}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
@@ -1276,6 +1277,7 @@ async function webCands(q, exact, fun, hint) {
     let out2 = [];
     if (need.length) out2 = mixLists([
       await safe(() => srcCommons(qq + ' cartoon', true, need)),
+      await safe(() => srcOpenverse(qq + ' cartoon character', null, qq, true, need)),
       await safe(() => srcOpenverse(qq + ' cartoon', 'illustration', qq, true, need)),
       await safe(() => srcCommons(qq, true, need)),
       o.style === 'cartoon' ? [] : await safe(() => srcOpenverse(qq, 'photograph', qq, false, need))
@@ -1342,12 +1344,71 @@ async function fetchAsData(url) {
   try { return await tryOne(url); }
   catch (e) { return await tryOne('https://wsrv.nl/?url=' + encodeURIComponent(url) + '&w=900&output=jpg'); }
 }
+const EMO = {"plant":["1f331","1fab4"],"plants":["1f331","1fab4"],"tree":["1f333"],"trees":["1f333"],"forest":["1f332","1f333"],"leaf":["1f343"],"leaves":["1f343","1f33f"],"root":["1f955"],"roots":["1f955"],"stem":["1f331"],"flower":["1f338","1f33c"],"flowers":["1f338","1f33b"],"seed":["1f330","1f331"],"seeds":["1f330","1f331"],"grow":["1f331"],"garden":["1fab4","1f337"],"soil":["1fab4"],"bud":["1f337"],"sunflower":["1f33b"],"rose":["1f339"],"tulip":["1f337"],"lotus":["1fab7"],"cactus":["1f335"],"bamboo":["1f38b"],"palm":["1f334"],"wood":["1fab5"],"timber":["1fab5"],"paper":["1f4c4","1f4da"],"compost":["1f342","1fab4"],"dry":["1f342"],"neem":["1f33f"],"tulsi":["1f33f"],"basil":["1f33f"],"mint":["1f33f"],"herb":["1f33f"],"herbs":["1f33f"],"medicine":["1f48a","1f33f"],"medicines":["1f48a","1f33f"],"henna":["1f33f","1f590-fe0f"],"dye":["1f3a8"],"dyes":["1f3a8"],"cotton":["1f9f6","1f455"],"jute":["1f45c"],"fibre":["1f9f6"],"fibres":["1f9f6"],"shirt":["1f455"],"bag":["1f392"],"shelter":["1f3e0","1f426"],"oxygen":["1f333","1f4a8"],"air":["1f4a8","1f333"],"farm":["1f69c","1f33e"],"crop":["1f33e"],"crops":["1f33e"],"farmer":["1f9d1-200d-1f33e"],"spice":["1f336-fe0f","1f9c4"],"spices":["1f336-fe0f","1f9c4"],"chilli":["1f336-fe0f"],"garlic":["1f9c4"],"ginger":["1fada"],"pepper":["1f336-fe0f"],"oil":["1fad2","1f965"],"oils":["1fad2","1f965"],"olive":["1fad2"],"coconut":["1f965"],"groundnut":["1f95c"],"peanut":["1f95c"],"beverage":["2615","1f375"],"beverages":["2615","1f375"],"drink":["1f964"],"drinks":["1f964"],"tea":["1f375"],"coffee":["2615"],"cocoa":["1f36b"],"sugar":["1f36c"],"sugarcane":["1f38b"],"grain":["1f33e"],"grains":["1f33e"],"wheat":["1f33e"],"rice":["1f35a"],"pulses":["1fad8"],"beans":["1fad8"],"fruit":["1f34e","1f34c"],"fruits":["1f34e","1f34c"],"apple":["1f34e"],"banana":["1f34c"],"mango":["1f96d"],"orange":["1f34a"],"grapes":["1f347"],"grape":["1f347"],"watermelon":["1f349"],"melon":["1f348"],"pear":["1f350"],"peach":["1f351"],"cherry":["1f352"],"strawberry":["1f353"],"pineapple":["1f34d"],"lemon":["1f34b"],"kiwi":["1f95d"],"vegetable":["1f955","1f966"],"vegetables":["1f955","1f966"],"carrot":["1f955"],"tomato":["1f345"],"potato":["1f954"],"onion":["1f9c5"],"brinjal":["1f346"],"corn":["1f33d"],"maize":["1f33d"],"cucumber":["1f952"],"broccoli":["1f966"],"spinach":["1f96c"],"lettuce":["1f96c"],"cabbage":["1f96c"],"peas":["1fadb"],"mushroom":["1f344"],"radish":["1f955"],"beetroot":["1f955"],"turnip":["1f954"],"food":["1f372","1f34e"],"eat":["1f37d-fe0f"],"meal":["1f37d-fe0f"],"breakfast":["1f963"],"lunch":["1f371"],"dinner":["1f35b"],"bread":["1f35e"],"roti":["1fad3"],"chapati":["1fad3"],"milk":["1f95b"],"curd":["1f95b"],"butter":["1f9c8"],"cheese":["1f9c0"],"egg":["1f95a"],"eggs":["1f95a"],"honey":["1f36f"],"water":["1f4a7","1f6b0"],"juice":["1f9c3"],"cake":["1f382"],"sweets":["1f36c"],"ice":["1f9ca"],"salt":["1f9c2"],"cook":["1f373"],"kitchen":["1f373"],"animal":["1f418","1f981"],"animals":["1f418","1f981"],"bird":["1f426"],"birds":["1f426","1f99c"],"nest":["1faba"],"insect":["1f41e"],"insects":["1f41e","1f41d"],"bee":["1f41d"],"bees":["1f41d"],"butterfly":["1f98b"],"ant":["1f41c"],"ants":["1f41c"],"lion":["1f981"],"tiger":["1f42f"],"elephant":["1f418"],"monkey":["1f412"],"cow":["1f404"],"buffalo":["1f403"],"goat":["1f410"],"sheep":["1f411"],"horse":["1f40e"],"donkey":["1facf"],"camel":["1f42b"],"dog":["1f415"],"puppy":["1f436"],"cat":["1f408"],"kitten":["1f431"],"rabbit":["1f407"],"mouse":["1f42d"],"rat":["1f400"],"hen":["1f414"],"chicken":["1f414"],"duck":["1f986"],"parrot":["1f99c"],"peacock":["1f99a"],"owl":["1f989"],"crow":["1f426-200d-2b1b"],"pigeon":["1f54a-fe0f"],"fish":["1f41f"],"frog":["1f438"],"snake":["1f40d"],"tortoise":["1f422"],"turtle":["1f422"],"whale":["1f433"],"dolphin":["1f42c"],"bear":["1f43b"],"fox":["1f98a"],"deer":["1f98c"],"giraffe":["1f992"],"zebra":["1f993"],"pig":["1f416"],"pet":["1f415","1f408"],"pets":["1f415","1f408"],"zoo":["1f981","1f992"],"jungle":["1f412","1f334"],"wild":["1f981"],"domestic":["1f404"],"spider":["1f577-fe0f"],"snail":["1f40c"],"worm":["1fab1"],"squirrel":["1f43f-fe0f"],"bat":["1f987"],"crab":["1f980"],"body":["1f9cd"],"eye":["1f441-fe0f"],"eyes":["1f440"],"ear":["1f442"],"ears":["1f442"],"nose":["1f443"],"mouth":["1f444"],"tongue":["1f445"],"teeth":["1f9b7"],"tooth":["1f9b7"],"hand":["270b"],"hands":["1f64c"],"leg":["1f9b5"],"legs":["1f9b5"],"foot":["1f9b6"],"feet":["1f9b6"],"brain":["1f9e0"],"heart":["2764-fe0f"],"skin":["1f590-fe0f"],"hair":["1f487"],"health":["1f4aa","1f34e"],"healthy":["1f4aa","1f34e"],"exercise":["1f938"],"clean":["1f9fc"],"wash":["1f9fc"],"bath":["1f6c1"],"brush":["1faa5"],"germs":["1f9a0"],"doctor":["1f9d1-200d-2695-fe0f"],"sick":["1f912"],"sleep":["1f634"],"sense":["1f440","1f442"],"senses":["1f440","1f442"],"family":["1f468-200d-1f469-200d-1f467-200d-1f466"],"mother":["1f469"],"father":["1f468"],"baby":["1f476"],"grandmother":["1f475"],"grandfather":["1f474"],"brother":["1f466"],"sister":["1f467"],"friend":["1f9d2","1f467"],"friends":["1f9d2","1f467"],"children":["1f9d2","1f467"],"child":["1f9d2"],"teacher":["1f9d1-200d-1f3eb"],"house":["1f3e0"],"home":["1f3e0"],"houses":["1f3d8-fe0f"],"room":["1f6cb-fe0f"],"school":["1f3eb"],"book":["1f4da"],"books":["1f4da"],"pencil":["270f-fe0f"],"toy":["1f9f8"],"toys":["1f9f8","1fa80"],"ball":["26bd"],"clothes":["1f455","1f457"],"dress":["1f457"],"shoes":["1f45f"],"cap":["1f9e2"],"umbrella":["2602-fe0f"],"festival":["1fa94","1f389"],"festivals":["1fa94","1f389"],"diwali":["1fa94"],"holi":["1f3a8"],"christmas":["1f384"],"eid":["1f319"],"gift":["1f381"],"helper":["1f9d1-200d-1f692"],"helpers":["1f9d1-200d-1f692","1f46e"],"police":["1f46e"],"postman":["1f4ec"],"cobbler":["1f45e"],"transport":["1f68c","1f697"],"bus":["1f68c"],"car":["1f697"],"train":["1f686"],"aeroplane":["2708-fe0f"],"airplane":["2708-fe0f"],"plane":["2708-fe0f"],"ship":["1f6a2"],"boat":["26f5"],"cycle":["1f6b2"],"bicycle":["1f6b2"],"scooter":["1f6f5"],"auto":["1f6fa"],"rickshaw":["1f6fa"],"truck":["1f69a"],"road":["1f6e3-fe0f"],"traffic":["1f6a6"],"signal":["1f6a6"],"rocket":["1f680"],"sun":["2600-fe0f"],"sunlight":["2600-fe0f","1f331"],"moon":["1f319"],"star":["2b50"],"stars":["2b50","1f31f"],"sky":["1f324-fe0f"],"cloud":["2601-fe0f"],"clouds":["2601-fe0f"],"rain":["1f327-fe0f"],"rainbow":["1f308"],"snow":["26c4"],"wind":["1f32c-fe0f"],"earth":["1f30d"],"planet":["1fa90"],"planets":["1fa90"],"space":["1f680","1fa90"],"day":["1f31e"],"night":["1f319"],"river":["1f3de-fe0f"],"sea":["1f30a"],"ocean":["1f30a"],"pond":["1f438","1f4a7"],"lake":["1f3de-fe0f"],"mountain":["26f0-fe0f"],"fire":["1f525"],"light":["1fab6"],"hot":["1f525"],"cold":["1f976"],"weather":["26c5"],"season":["1f342"],"summer":["2600-fe0f"],"winter":["26c4"],"tap":["1f6b0"],"drops":["1f4a7"],"well":["1faa3"],"number":["1f522"],"numbers":["1f522"],"count":["1f522"],"counting":["1f9ee"],"add":["2795"],"addition":["2795"],"subtract":["2796"],"money":["1f4b0"],"coin":["1fa99"],"coins":["1fa99"],"clock":["1f552"],"time":["23f0"],"shape":["1f53a","1f535"],"shapes":["1f53a","1f535"],"circle":["1f535"],"square":["1f7e9"],"triangle":["1f53a"],"abacus":["1f9ee"],"heavy":["1f418"],"tall":["1f992"],"big":["1f418"],"small":["1f42d"],"long":["1f40d"],"measure":["1f4cf"],"letter":["1f524"],"letters":["1f524"],"word":["1f524"],"alphabet":["1f524"],"reading":["1f4d6"],"happy":["1f604"],"celebrating":["1f389"],"useful":["1f44d"],"save":["1f49a"],"care":["1f49a"],"love":["2764-fe0f"]};
+const EMO_TOPIC = {"plants":["1f331","1f333","1f33b"],"animals":["1f418","1f981","1f412"],"space":["1f680","1fa90","1f319"],"water":["1f4a7","1f30a","1f41f"],"english":["1f4da","1f524","270f-fe0f"],"maths":["1f522","1f9ee","1f53a"],"body":["1f9cd","1f4aa","1f34e"],"food":["1f34e","1f955","1f35a"],"home":["1f3e0","1f468-200d-1f469-200d-1f467-200d-1f466"],"transport":["1f68c","1f697","2708-fe0f"],"general":["2b50","1f9d2","1f4da"]};
+
+/* ---- built-in cartoon pictures: Microsoft Fluent 3D emoji (MIT licence), drawn into a little scene ---- */
+const TOON_BASE = 'https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/';
+const TOONIMG = {};
+function toonImg(cp) {
+  if (!TOONIMG[cp]) TOONIMG[cp] = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => { delete TOONIMG[cp]; rej(new Error('toon')); }; im.src = TOON_BASE + cp + '.webp'; });
+  return TOONIMG[cp];
+}
+function toonWordsOf(text) { return (text || '').toLowerCase().split(/[^a-z]+/).filter(w => EMO[w]); }
+function toonCands(slot) {
+  const kw = keyWords(slot.q);
+  if (slot.exact) {   // a named thing (Mango, Coconut Oil): only an exact cartoon of it
+    const NOT_EXACT = /^(radish|beetroot|turnip|sugar|ginger|tulsi|neem|basil|henna|dye|dyes|medicine|medicines|compost|helper|helpers|police|postman|cobbler)$/;
+    const w = (slot.q || '').toLowerCase().split(/[^a-z]+/).find(x => EMO[x] && x.length > 2 && !NOT_EXACT.test(x));
+    if (!w) return [];
+    return [{ toon: [EMO[w][0]], v: 0 }, { toon: [EMO[w][0]], v: 1 }];
+  }
+  // ideas: the slide's key words first, then the things named in its sentences, then the lesson's subject
+  const order = [...kw.filter(w => EMO[w]), ...toonWordsOf(slot.ctx)];
+  const cps = [];
+  order.forEach(w => EMO[w].forEach(c => { if (!cps.includes(c)) cps.push(c); }));
+  const topicSet = EMO_TOPIC[curTopic()] || EMO_TOPIC.general;
+  if (!cps.length) topicSet.forEach(c => cps.push(c));
+  const out = [];
+  out.push({ toon: cps.slice(0, 3), v: 0 });
+  if (cps.length > 1) out.push({ toon: [cps[0]], v: 1 });
+  if (cps.length > 3) out.push({ toon: cps.slice(1, 4), v: 2 });
+  if (cps.length > 1) out.push({ toon: [cps[1], cps[0]], v: 3 });
+  out.push({ toon: [cps[0], ...topicSet.filter(c => c !== cps[0]).slice(0, 2)], v: 4 });
+  return out;
+}
+async function drawToon(c) {
+  const ims = await Promise.all(c.toon.map(toonImg));
+  const W2 = 800, H2 = 600, cv = document.createElement('canvas'); cv.width = W2; cv.height = H2; const x = cv.getContext('2d');
+  const BGS = [['#fff9db', '#ffe8a3'], ['#e7f5ff', '#bfe3ff'], ['#ebfbee', '#c3f0cb'], ['#fff0f6', '#ffd1e3'], ['#f3f0ff', '#dcd3ff']];
+  const P = BGS[(c.v + c.toon[0].length) % BGS.length];
+  const g = x.createLinearGradient(0, 0, 0, H2); g.addColorStop(0, P[0]); g.addColorStop(1, P[1]); x.fillStyle = g; x.fillRect(0, 0, W2, H2);
+  // soft sun glow, little clouds and sparkles
+  const rg = x.createRadialGradient(W2 / 2, H2 * .45, 20, W2 / 2, H2 * .45, 330); rg.addColorStop(0, 'rgba(255,255,255,.85)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = rg; x.fillRect(0, 0, W2, H2);
+  const circ = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  [[90, 70], [690, 60]].forEach(([cx, cy]) => { circ(cx, cy, 22, 'rgba(255,255,255,.9)'); circ(cx + 24, cy - 10, 27, 'rgba(255,255,255,.9)'); circ(cx + 50, cy, 21, 'rgba(255,255,255,.9)'); });
+  const spark = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * .35 : r, t = k * Math.PI / 4; x.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); } x.closePath(); x.fill(); };
+  [[60, 300, '#ffd43b'], [745, 250, '#ff8787'], [140, 480, '#74c0fc'], [670, 470, '#b197fc'], [400, 40, '#ffa94d']].forEach(([a, b, col]) => spark(a, b, 13, col));
+  // ground
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(W2 / 2, H2 - 40, W2 * .48, 70, 0, 0, 7); x.fill();
+  const put = (im, cx, cy, size) => { x.fillStyle = 'rgba(0,0,0,.10)'; x.beginPath(); x.ellipse(cx, cy + size * .47, size * .36, size * .07, 0, 0, 7); x.fill(); x.drawImage(im, cx - size / 2, cy - size / 2, size, size); };
+  const n = ims.length;
+  if (n === 1) put(ims[0], W2 / 2, H2 / 2 + 10, 400);
+  else if (n === 2) { put(ims[0], W2 * .32, H2 / 2 + 10, 330); put(ims[1], W2 * .72, H2 / 2 + 40, 260); }
+  else { put(ims[0], W2 * .36, H2 / 2 + 10, 340); put(ims[1], W2 * .76, H2 * .33, 190); put(ims[2], W2 * .76, H2 * .7, 190); }
+  return { data: cv.toDataURL('image/jpeg', 0.9), w: W2, h: H2, src: 'toon' };
+}
 async function buildCands(slot) {
   const o = opt();
   if (slot.bookList) { const web2 = o.src !== 'pages' && slot.q ? (await webCands(slot.q, false, false, '')).map(u => ({ url: u })) : []; return [...slot.bookList.map(b => ({ bookPic: b })), ...web2]; }
   const book = slot.seg && S.an ? { book: true } : slot.bookPic ? { bookPic: slot.bookPic } : null;
   let web = [];
   if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact, !!slot.fun, slot.hint || '')).map(u => ({ url: u }));
+  const toons = o.style === 'photo' ? [] : toonCands(slot);
+  if (toons.length) {
+    if (o.style === 'cartoon' || !slot.exact) web = book && book.bookPic ? [...web.slice(0, 0), ...toons, ...web] : mixLists([toons, web]);   // cartoons first
+    else web = [web[0], ...toons, ...web.slice(1)].filter(Boolean);                                                                         // real thing first, then its cartoon
+  }
   if (o.src === 'web') return web;
   if (o.src === 'pages') return book ? [book] : web.length ? [] : [];
   if (o.src === 'book') return book ? [book, ...web] : web;
@@ -1378,7 +1439,7 @@ async function advance(slot, step = 1) {
     if (c.used && t < n - 1 && slot.cands.some(x => !x.failed && !x.used)) continue;   // new pictures first
     if (c.url && USED.has(c.url) && t < n - 1 && step === 1 && !slot.img) continue;
     try {
-      const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
+      const im = c.toon ? await drawToon(c) : c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
       setSlotImg(slot, im); c.used = true; if (c.url) USED.add(c.url);
       break;
