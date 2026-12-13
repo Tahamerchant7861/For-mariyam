@@ -43,6 +43,9 @@
   .sw{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
   .sw .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}
   .sw .meta button{border:0;background:none;cursor:pointer;color:#c62828;font-size:12px}
+  .sw .meta .bk{color:var(--acc);font-weight:600}
+  .badge{background:#fff3bf;color:#8a5a00;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;margin-left:6px}
+  .bookv{margin-top:6px;border:1px solid var(--line);border-radius:6px;max-width:100%;display:block}
   .slide{position:relative;width:100%;aspect-ratio:16/9;background-size:100% 100%;overflow:hidden;border-radius:4px;container-type:inline-size}
   .el{position:absolute;overflow:hidden}
   .el.txt{outline:none;white-space:pre-wrap;line-height:1.15}
@@ -301,6 +304,23 @@
       let segs = buildSegments(p).filter(s => !((s.x0 > p.w * 0.86 || s.x1 < p.w * 0.1) && s.nw <= 3));
       segs.forEach(s => s.kind = classify(s, p));
       segs = mergeHeadings(segs);
+      (opts.headingFix || []).filter(f => f.page === i).forEach(f => {
+        const ov = s => Math.min(s.x1, f.x1) - Math.max(s.x0, f.x0) > 0 && Math.min(s.y1, f.y1) - Math.max(s.y0, f.y0) > (f.y1 - f.y0) * 0.3;
+        const hs = segs.filter(s => s.kind === 'heading' && ov(s));
+        const target = hs[0] || segs.find(s => ov(s) && s.kind !== 'text');
+        if (!target) return;
+        Object.assign(target, { kind: 'heading', text: f.text, x0: Math.min(target.x0, f.x0), x1: Math.max(target.x1, f.x1), fixed: true });
+        segs.forEach(s => { if (s !== target && ov(s) && s.kind !== 'text' && s.nw <= 6) s.dead = true; });
+      });
+      segs = segs.filter(s => !s.dead);
+      (opts.textFix || []).filter(f => f.page === i).forEach(f => {
+        const inside = segs.filter(s => (s.kind === 'text' || s.kind === 'noise') && (s.x0 + s.x1) / 2 >= f.x0 && (s.x0 + s.x1) / 2 <= f.x1 && (s.y0 + s.y1) / 2 >= f.y0 && (s.y0 + s.y1) / 2 <= f.y1);
+        if (!inside.length) return;
+        const ord = Math.min(...inside.map(s => s.ord));
+        inside.forEach(s => s.dead = true);
+        segs.push({ text: f.text, kind: 'text', page: i, x0: f.x0, x1: f.x1, y0: f.y0, y1: f.y1, h: median(inside.map(s => s.h)), nw: f.text.split(' ').length, q: 1, conf: 90, ord, words: [] });
+      });
+      segs = segs.filter(s => !s.dead);
       segs.filter(s => s.kind === 'caption').forEach(c => {
         const t = segs.find(o => o !== c && o.kind === 'text' && Math.abs(o.y0 - c.y0) < c.h * 0.7 && o.x0 > c.x1 && o.x0 - c.x1 < c.h * 4);
         if (t) { t.text = c.text + ' ' + t.text; t.x0 = c.x0; t.ord = Math.min(t.ord, c.ord); c.dead = true; return; }
@@ -328,11 +348,13 @@
     const fp = pages[order[0]];
     let title = '', lessonNo = '';
     const topSegs = fp.segs.filter(s => s.y1 < fp.h * 0.35 && ['heading', 'text', 'caption'].includes(s.kind) && s.nw <= 6 && !META_RE.test(s.text));
-    if (topSegs.length) { const t = topSegs.reduce((a, b) => b.h > a.h ? b : a); if (t.h > median(fp.segs.map(s => s.h)) * 1.3) title = t.text.replace(/[^A-Za-z0-9 '’-]/g, '').trim(); }
+    let titleSeg = null;
+    if (topSegs.length) { const t = topSegs.reduce((a, b) => b.h > a.h ? b : a); if (t.h > median(fp.segs.map(s => s.h)) * 1.3) { title = t.text.replace(/[^A-Za-z0-9 '’-]/g, '').trim(); titleSeg = t; } }
+    if (opts.titleFix && opts.titleFix.length > 3) title = opts.titleFix;
     const ln = fp.segs.find(s => s.kind === 'num' && s.y1 < fp.h * 0.3 && s.conf >= 80 && +s.text.replace(/\D/g, '') <= 60 && +s.text.replace(/\D/g, '') > 0);
     if (ln) lessonNo = ln.text.replace(/\D/g, '');
 
-    if (title) {
+    if (title && !opts.titleFix) {
       let tw = title.split(/\s+/);
       while (tw.length > 1 && (tw[0].length < 3 && !/^(a|an|i|my|we|us|be|go|to|in|on)$/i.test(tw[0]))) tw.shift();
       const tail = tw.join(' ').toLowerCase();
@@ -412,7 +434,16 @@
     const secOf = new Map();
     const sections = [];
     heads.sort((a, b) => rank[a.page] - rank[b.page] || a.y0 - b.y0 || a.x0 - b.x0);
-    heads.forEach(h => { const s = { title: titleCase(h.text.replace(/[^A-Za-z0-9 ,'-]/g, '').replace(/[ ,]+$/, '')), head: h, segs: [], rank: rank[h.page], y: h.y0, x: h.x0 }; sections.push(s); secOf.set(h, s); });
+    heads.forEach(h => {
+      const raw = h.text.replace(/[^A-Za-z0-9 ,'-]/g, '').replace(/[ ,]+$/, '');
+      const cleaned = cleanHeading(raw) || raw;
+      const p = pages[h.page];
+      const below = heads.filter(o => o !== h && o.page === h.page && o.y0 > h.y1 && (o.x0 + o.x1) / 2 >= h.band[0] && (o.x0 + o.x1) / 2 <= h.band[1]).sort((a, b) => a.y0 - b.y0)[0];
+      const s = { title: titleCase(cleaned), head: h, segs: [], rank: rank[h.page], y: h.y0, x: h.x0,
+        conf: headConf(cleaned) * (cleaned !== raw ? 0.9 : 1),
+        region: { page: h.page, x0: Math.max(0, h.band[0]), x1: Math.min(p.w, h.band[1]), y0: Math.max(0, h.y0 - h.h * 0.6), y1: below ? below.y0 - below.h * 0.3 : p.h } };
+      sections.push(s); secOf.set(h, s);
+    });
 
     // assign content segments
     const orphan = []; // before any heading
@@ -443,7 +474,11 @@
       }
       if (sec) sec.segs.push(s); else orphan.push(s);
     }
-    if (orphan.length) sections.unshift({ title: title ? titleCase(title) : 'Introduction', segs: orphan, rank: -1, y: 0, intro: true });
+    if (orphan.length) {
+      const pg = orphan[0].page, os = orphan.filter(o => o.page === pg);
+      sections.unshift({ title: title ? titleCase(title) : 'Introduction', segs: orphan, rank: -1, y: 0, intro: true, conf: title ? 0.9 : 0.6,
+        region: { page: pg, x0: 0, x1: pages[pg].w, y0: Math.max(0, Math.min(...os.map(o => o.y0)) - 20), y1: Math.min(pages[pg].h, Math.max(...os.map(o => o.y1)) + 20) } });
+    }
 
     // build text + captions per section
     for (const sec of sections) {
@@ -453,6 +488,24 @@
       texts.sort((a, b) => rank[a.page] - rank[b.page] || a.ord - b.ord);
       const joined = texts.map(s => s.text).join(' ').replace(/(\w)- (\w)/g, '$1$2');
       sec.sentences = splitSentences(joined).map(fixSentence).filter(okSentence);
+    }
+    // move a sentence to the section it clearly talks about (e.g. "We get cotton and jute fibres…" → "Fibres from Plants")
+    { const GENK = /^(plant|part|thing|useful|other|more|some|eaten|small|hard|food|give|get|our|uses?)$/;
+      const keys = sec => (sec.title || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !STOP.has(w)).map(w => w.replace(/(ies)$/, 'y').replace(/s$/, '')).filter(w => !GENK.test(w));
+      sections.forEach(a => { a.keys = keys(a); });
+      sections.forEach((a, ai) => {
+        a.sentences = a.sentences.filter(st => {
+          const l = st.toLowerCase();
+          if (a.keys.some(k => l.includes(k)) || /^(they|these|this|it|so|also)\b/i.test(st)) return true;
+          const b = sections.find((o, oi) => o !== a && Math.abs(oi - ai) <= 2 && o.keys.length && o.keys.some(k => new RegExp('\\b' + k).test(l)));
+          if (!b) return true;
+          if (sections.indexOf(b) > ai) b.sentences.unshift(st); else b.sentences.push(st);
+          return false;
+        });
+      });
+    }
+    for (const sec of sections) {
+      const caps = sec.segs.filter(s => s.kind === 'caption');
       const capWords = [];
       caps.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0).forEach(c => {
         let cw = c.text.replace(/[^A-Za-z '-]/g, '').trim().split(/\s+/);
@@ -496,16 +549,67 @@
           if (cands.length) g.title = titleCase(cands[cands.length - 1]);
         }
       });
+      sec.groups.forEach(g => {
+        if (g.title) return;
+        const lasts = g.items.map(i => i.text.split(' ').pop().toLowerCase());
+        const cnt = {}; lasts.forEach((l, i) => { if (g.items[i].text.split(' ').length >= 2) cnt[l] = (cnt[l] || 0) + 1; });
+        const top = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+        if (g.items.length >= 3 && top && top[1] >= Math.ceil(g.items.length * 0.6)) g.title = titleCase(top[0].replace(/y$/, 'ie') + 's');
+      });
       sec.textSentences = sec.sentences.filter((s, i) => !usedS.has(i));
       sec.keyword = keywordFor(sec);
+      const cm = (sec.title || '').match(CAT_RE); sec.hint = cm ? cm[1].toLowerCase() : '';
     }
     sections.forEach(s => s.sentences = s.sentences.map(x => x.charAt(0).toUpperCase() + x.slice(1)));
     const kept = sections.filter(s => s.sentences.length || s.groups.length);
-    return { title, lessonNo, objectives, sections: kept, facts, crops, order, pageNos: nos };
+    const blocks = [];
+    pages.forEach(p => {
+      const ts = p.segs.filter(s => s.kind === 'text' && !s.used && s.nw >= 2).sort((a, b) => a.y0 - b.y0);
+      const groups = [];
+      ts.forEach(s => {
+        const g = groups.find(g => s.y0 - g.y1 < s.h * 1.7 && s.y0 - g.y1 > -s.h * 2 && Math.min(g.x1, s.x1) - Math.max(g.x0, s.x0) > Math.min(g.x1 - g.x0, s.x1 - s.x0) * 0.3);
+        if (g) { g.x0 = Math.min(g.x0, s.x0); g.x1 = Math.max(g.x1, s.x1); g.y1 = Math.max(g.y1, s.y1); g.y0 = Math.min(g.y0, s.y0); g.h = Math.max(g.h, s.h); g.n++; g.text += ' ' + s.text; }
+        else groups.push({ page: p.idx, x0: s.x0, x1: s.x1, y0: s.y0, y1: s.y1, h: s.h, n: 1, text: s.text });
+      });
+      blocks.push(...groups);
+    });
+    return { title, lessonNo, objectives, sections: kept, facts, crops, order, pageNos: nos, heads, titleSeg, blocks };
   }
 
+  const FN_END = /^(as|of|and|the|to|in|by|for|from|with|our|a|an|is|are|that)$/i;
+  function cleanHeading(t) {
+    let w = t.replace(/[^A-Za-z0-9 ,'&-]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    while (w.length > 1 && (!inLex(w[0].replace(/[^A-Za-z]/g, '')) || /^[a-z]{1,2}$/i.test(w[0]) && !/^(we|my|a|an|in|on|at|to|by|of|i)$/i.test(w[0]))) w.shift();
+    while (w.length > 1 && FN_END.test(w[w.length - 1].replace(/[^A-Za-z]/g, ''))) w.pop();
+    return w.join(' ').replace(/[ ,]+$/, '');
+  }
+  function headConf(t) {
+    const w = t.split(/\s+/).filter(Boolean); if (!w.length) return 0;
+    const good = w.filter(x => inLex(x.replace(/[^A-Za-z]/g, ''))).length;
+    let c = good / w.length;
+    if (w.length === 1 && !/s$/i.test(w[0])) c *= 0.7;
+    return c;
+  }
+  function textConf(sentences) {
+    const w = sentences.join(' ').split(/\s+/).filter(Boolean); if (!w.length) return 1;
+    return w.filter(x => { const c = x.replace(/[^A-Za-z]/g, ''); return !c || inLex(c) || /^[A-Z][a-z]{3,}$/.test(c); }).length / w.length;
+  }
+  const CAT_RE = /\b(roots?|stems?|leaves|leaf|flowers?|fruits?|vegetables?|seeds?|grains?|pulses|spices?|oils?|beverages?|drinks?|medicines?|fibres?|fibers?|animals?|birds?|insects?|trees?|plants?|food|vehicles?|clothes|toys?|shapes?|colou?rs?|tools?)\b/i;
   function splitSentences(t) {
-    return t.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+    const out = [];
+    t.replace(/\s+/g, ' ').replace(/[‘’]/g, "'").split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean).forEach(snt => {
+      // two lines merged without a full stop: a common word starting with a capital in the middle
+      const w = snt.split(' '); let cur = [];
+      w.forEach((x, i) => {
+        const c = x.replace(/[^A-Za-z]/g, '');
+        const prev = i ? w[i - 1] : '';
+        const midCap = i > 1 && /^[A-Z][a-z]+$/.test(c) && LEX && LEX.get(c.toLowerCase()) !== undefined && LEX.get(c.toLowerCase()) < 3000 && !/[,;:]$/.test(prev) && /[a-z]$/.test(prev) && !/^(I)$/.test(c);
+        if (midCap && cur.length >= 3) { out.push(cur.join(' ')); cur = []; }
+        cur.push(x);
+      });
+      if (cur.length) out.push(cur.join(' '));
+    });
+    return out;
   }
   function fixSentence(s) {
     s = s.replace(/^[^A-Za-z"“(]+/, '').replace(/\s+([.,!?;:])/g, '$1').replace(/\s{2,}/g, ' ').replace(/\b(\w+) \1\b/gi, '$1');
@@ -519,6 +623,7 @@
     if (META_RE.test(s) && w.length < 16) return false;
     const bad = w.filter(x => { if (!/^["'(“]?[A-Za-z][A-Za-z'’-]*[.,!?;:")”]*$/.test(x)) return true; const c = x.replace(/[^A-Za-z]/g, ''); return LEX && !inLex(c) && !/^[A-Z][a-z]{3,}$/.test(c); }).length;
     if (/^[a-z]/.test(s.replace(/^["“(]/, '')) ) return false;
+    if (/\b(to|of|the|a|an|and|as|from|with|for|by|which|that|are|is|in|on|at)[.!?]?$/i.test(s.replace(/[.!?"”]+$/, ''))) return false;  // cut off in the middle
     return bad / w.length <= 0.12;
   }
   function scoreSentence(s, sec) {
@@ -566,11 +671,11 @@
         cur.push(x.s); wc += n;
       }
       if (cur.length) chunks.push(cur);
-      chunks.forEach((c, i) => slides.push({ type: 'text', heading: sec.title, sentences: c, images: [{ q: imageQueryFor(c, sec, i) }] }));
+      chunks.forEach((c, i) => slides.push({ type: 'text', heading: sec.title, sentences: c, images: [{ q: imageQueryFor(c, sec, i) }], sec, part: i, conf: Math.min(sec.conf == null ? 1 : sec.conf, textConf(c)) }));
       for (const g of sec.groups) {
         for (let i = 0; i < g.items.length; i += 6) {
           const its = g.items.slice(i, i + 6);
-          slides.push({ type: 'gallery', heading: g.title || sec.title, context: i === 0 ? g.context || '' : '', items: its.map(it => ({ label: it.text, q: it.text, seg: it.seg })) });
+          slides.push({ type: 'gallery', heading: g.title || sec.title, context: i === 0 ? g.context || '' : '', items: its.map(it => ({ label: it.text, q: it.text, seg: it.seg, hint: sec.hint || (g.title || '').toLowerCase() })), sec, conf: g.title ? 0.95 : (sec.conf == null ? 1 : sec.conf) });
         }
       }
     }
@@ -583,12 +688,17 @@
     }
     return slides;
   }
+  const ABSTRACT = new Set('useful uses using ways thing things part parts life kind kinds type types help helps need needs make makes made give gives given provide provides keep keeps take takes also different various other others numerous friends many much very must should could would every some such like about into from with green good great small large little more most each into their there these those them they then than called call calls known able always often much lot lots everything something someone people person living everyday daily important special same together around'.split(' '));
   function imageQueryFor(sents, sec, i) {
-    const freq = {};
+    const sc = {};
     const hw = new Set((sec.keyword || '').split(' '));
-    sents.join(' ').toLowerCase().split(/[^a-z]+/).filter(x => x.length > 3 && !STOP.has(x)).forEach(x => freq[x] = (freq[x] || 0) + (hw.has(x) ? 2 : 1));
-    const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
-    return i === 0 && sec.keyword ? sec.keyword : (top.join(' ') || sec.keyword);
+    sents.join(' ').toLowerCase().split(/[^a-z]+/).filter(x => x.length > 3 && !STOP.has(x) && !ABSTRACT.has(x) && !/(ing|ly|ed)$/.test(x)).forEach(x => {
+      const r = LEX && LEX.get(x) !== undefined ? LEX.get(x) : 20000;
+      sc[x] = (sc[x] || 0) + 1 + Math.min(2, r / 4000) + (hw.has(x) ? 0.5 : 0) + (/s$/.test(x) ? 0.3 : 0);
+    });
+    const top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+    if (!top.length) return sec.keyword || 'plants';
+    return top.join(' ');
   }
 
   root.LessonEngine = { analyze, planSlides, titleCase, setLexicon };
@@ -662,6 +772,12 @@ async function run(files) {
     await loadScript(LIB.tess);
     await ocrAll();
     S.order = null;
+    setProgress(0.68, 'Checking the headings carefully…');
+    try { await fixHeadings(); } catch (e) { console.warn('heading check skipped', e); }
+    try { await S.worker.terminate(); } catch (e) {}
+    S.worker = null;
+    setProgress(0.7, 'Finding the pictures on the book pages…');
+    S.pages.forEach(p => { try { p.blobs = findPictures(p); } catch (e) { p.blobs = []; } });
     await rebuild(true);
   } catch (err) {
     console.error(err);
@@ -721,15 +837,133 @@ async function ocrAll() {
     }
     pg.lines = best.lines; pg.score = best.sc;
   }
-  await worker.terminate();
+  S.worker = worker;
+}
+
+/* ---- 2nd look at every heading: crop the heading line, enlarge it and read it again ---- */
+function wordQuality(t) {
+  const w = t.split(/\s+/).filter(Boolean); if (!w.length) return -9;
+  let good = 0, bad = 0;
+  w.forEach(x => { const c = x.toLowerCase().replace(/[^a-z]/g, ''); if (!c) return; if ((c.length > 2 || /^(a|i|of|to|in|on|by|us|we|as|is|an|my)$/.test(c)) && LEX_SET.has(c)) good++; else bad++; });
+  return good * 1.0 - bad * 1.6;
+}
+async function fixHeadings() {
+  const pages = S.pages.map(p => ({ lines: p.lines, w: p.w, h: p.h, name: p.name }));
+  const an = LessonEngine.analyze(pages, {});
+  const jobs = (an.heads || []).map(h => ({ h, kind: 'head' }));
+  if (an.titleSeg) jobs.push({ h: an.titleSeg, kind: 'title' });
+  S.headFix = []; S.titleFix = ''; S.textFix = [];
+  const blocks = an.blocks || [];
+  if (!jobs.length) return;
+  const worker = S.worker;
+  let n = 0;
+  for (const { h, kind } of jobs) {
+    n++; setProgress(0.68 + 0.02 * n / jobs.length);
+    const p = S.pages[h.page], lh = Math.max(8, h.h || (h.y1 - h.y0));
+    const band = h.band || [0, p.w];
+    const multi = (h.y1 - h.y0) > lh * 1.8;
+    const x0 = Math.max(0, Math.min(h.x0 - lh * 5, band[0])), x1 = Math.min(p.w, Math.max(h.x1 + lh * 5, Math.min(band[1], h.x1 + lh * 10)));
+    const y0 = Math.max(0, h.y0 - lh * 0.5), y1 = Math.min(p.h, h.y1 + lh * 0.5);
+    const sc = Math.max(1, Math.min(5, 60 / lh));
+    const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * sc); c.height = Math.round((y1 - y0) * sc);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+    x.drawImage(p.img, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+    const { canvas } = prep(c, c.width);
+    await worker.setParameters({ tessedit_pageseg_mode: multi ? '6' : '7' });
+    const r = await worker.recognize(canvas, {}, { blocks: true, text: false });
+    const words = [];
+    for (const b of r.data.blocks || []) for (const pa of b.paragraphs) for (const l of pa.lines) for (const w of l.words) {
+      const wx0 = x0 + w.bbox.x0 / sc, wx1 = x0 + w.bbox.x1 / sc, cx = (wx0 + wx1) / 2;
+      if (w.confidence < 45 || !/[A-Za-z]/.test(w.text)) continue;
+      if (kind === 'head' && (cx < band[0] - lh || cx > band[1])) continue;
+      words.push({ t: w.text.replace(/[|_~*]/g, ''), x0: wx0, x1: wx1, y0: y0 + w.bbox.y0 / sc, y1: y0 + w.bbox.y1 / sc });
+    }
+    // keep the words that belong to this heading (stop at a big gap away from it)
+    words.sort((a, b) => a.y0 - b.y0 > lh * 0.8 ? 1 : b.y0 - a.y0 > lh * 0.8 ? -1 : a.x0 - b.x0);
+    const near = words.filter(w => w.x1 > h.x0 - lh * 6 && w.x0 < h.x1 + lh * 6);
+    if (!near.length) continue;
+    const txt = near.map(w => w.t).join(' ').replace(/\s+/g, ' ').trim();
+    if (wordQuality(txt) > wordQuality(h.text) + 0.5 || (wordQuality(txt) >= wordQuality(h.text) && txt.length > h.text.length + 2)) {
+      if (kind === 'title') S.titleFix = txt.replace(/[^A-Za-z0-9 '’-]/g, '').replace(/\s+/g, ' ').trim();
+      else S.headFix.push({ page: h.page, x0: Math.min(...near.map(w => w.x0)), x1: Math.max(...near.map(w => w.x1)), y0: Math.min(...near.map(w => w.y0)), y1: Math.max(...near.map(w => w.y1)), text: txt.toUpperCase() === txt ? txt : txt.toUpperCase() });
+    }
+  }
+  // re-read every paragraph on its own: on curved photos this keeps the lines in the right order
+  n = 0;
+  await worker.setParameters({ tessedit_pageseg_mode: '6' });
+  for (const b of blocks) {
+    n++; setProgress(0.7 + 0.04 * n / Math.max(1, blocks.length), 'Re-reading the paragraphs carefully…');
+    const p = S.pages[b.page], lh = Math.max(8, b.h);
+    const x0 = Math.max(0, b.x0 - lh * 0.6), x1 = Math.min(p.w, b.x1 + lh * 0.6), y0 = Math.max(0, b.y0 - lh * 0.4), y1 = Math.min(p.h, b.y1 + lh * 0.4);
+    const sc = Math.max(1, Math.min(4, 42 / lh));
+    const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * sc); c.height = Math.round((y1 - y0) * sc);
+    if (c.width * c.height > 9e6 || c.width < 20 || c.height < 20) continue;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high';
+    x.drawImage(p.img, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+    const { canvas } = prep(c, c.width);
+    const r = await worker.recognize(canvas, {}, { blocks: true, text: false });
+    const lines = [];
+    for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs) for (const l of pa.lines) {
+      const ws = l.words.filter(w => w.confidence >= 30).map(w => w.text);
+      if (ws.length) lines.push(ws.join(' '));
+    }
+    const txt = lines.join(' ').replace(/\s+/g, ' ').trim();
+    if (!txt) continue;
+    const ratio = t => { const w = t.split(/\s+/).filter(Boolean); return w.filter(z => { const q = z.toLowerCase().replace(/[^a-z]/g, ''); return q && LEX_SET.has(q) && (q.length > 2 || /^(a|i|of|to|in|on|by|us|we|as|is|an|my|it|be|do|so|go|up|or|no)$/.test(q)); }).length / Math.max(1, w.length); };
+    const good = t => t.split(/\s+/).filter(z => LEX_SET.has(z.toLowerCase().replace(/[^a-z]/g, ''))).length;
+    if (ratio(txt) >= ratio(b.text) - 0.02 && good(txt) >= good(b.text) * 0.85) S.textFix.push({ page: b.page, x0: b.x0 - lh * 0.3, x1: b.x1 + lh * 0.3, y0: b.y0 - lh * 0.3, y1: b.y1 + lh * 0.3, text: txt });
+  }
+  await worker.setParameters({ tessedit_pageseg_mode: '3' });
+}
+
+/* ---- find the pictures printed on a page (colourful areas that are not text) ---- */
+function findPictures(p) {
+  const SW = 300, k = SW / p.w, SH = Math.round(p.h * k);
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(p.img, 0, 0, SW, SH);
+  const d = x.getImageData(0, 0, SW, SH).data;
+  const N = SW * SH, lum = new Float32Array(N), sat = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); lum[i] = (r * 0.3 + g * 0.59 + b * 0.11); sat[i] = mx ? (mx - mn) / mx : 0; }
+  const sorted = Array.from(lum).sort((a, b) => a - b), paper = sorted[Math.floor(N * 0.75)];
+  let m = new Uint8Array(N);
+  for (let i = 0; i < N; i++) m[i] = (sat[i] > 0.24 && lum[i] > 25) || lum[i] < paper - 80 ? 1 : 0;
+  // remove text
+  for (const l of p.lines || []) for (const w of l.words) {
+    if (w.c < 35) continue;
+    const ax = Math.max(0, Math.floor(w.b.x0 * k) - 1), bx = Math.min(SW - 1, Math.ceil(w.b.x1 * k) + 1), ay = Math.max(0, Math.floor(w.b.y0 * k) - 1), by = Math.min(SH - 1, Math.ceil(w.b.y1 * k) + 1);
+    for (let yy = ay; yy <= by; yy++) for (let xx = ax; xx <= bx; xx++) m[yy * SW + xx] = 0;
+  }
+  const morph = (src, dil, r) => { const o = new Uint8Array(N); for (let yy = 0; yy < SH; yy++) for (let xx = 0; xx < SW; xx++) { let v = dil ? 0 : 1; for (let dy = -r; dy <= r && (dil ? !v : v); dy++) for (let dx = -r; dx <= r; dx++) { const X = xx + dx, Y = yy + dy; const q = X < 0 || Y < 0 || X >= SW || Y >= SH ? 0 : src[Y * SW + X]; if (dil && q) { v = 1; break; } if (!dil && !q) { v = 0; break; } } o[yy * SW + xx] = v; } return o; };
+  m = morph(morph(m, true, 3), false, 2);
+  const lab = new Int32Array(N), boxes = []; let id = 0;
+  for (let i = 0; i < N; i++) if (m[i] && !lab[i]) {
+    id++; const st = [i]; lab[i] = id; let bx = { x0: SW, y0: SH, x1: 0, y1: 0, a: 0 };
+    while (st.length) { const j = st.pop(), xx = j % SW, yy = (j / SW) | 0; bx.a++; if (xx < bx.x0) bx.x0 = xx; if (xx > bx.x1) bx.x1 = xx; if (yy < bx.y0) bx.y0 = yy; if (yy > bx.y1) bx.y1 = yy;
+      for (const n2 of [j - 1, j + 1, j - SW, j + SW]) if (n2 >= 0 && n2 < N && m[n2] && !lab[n2] && Math.abs((n2 % SW) - xx) <= 1) { lab[n2] = id; st.push(n2); } }
+    boxes.push(bx);
+  }
+  const out = boxes.filter(b => {
+    const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1;
+    if (b.a < N * 0.003 || w < SW * 0.05 || h < SH * 0.03) return false;
+    if (b.a / (w * h) < 0.22) return false;
+    if (w > SW * 0.8 || (w * h) > N * 0.4) return false;
+    if (b.y1 < SH * 0.08 || b.y0 > SH * 0.9) return false;
+    if ((b.x0 <= SW * 0.06 || b.x1 >= SW * 0.94) && w < SW * 0.16) return false;   // decorations in the page margins
+    if (b.y0 <= SH * 0.03) return false;                                           // top border / page header art
+    return true;
+  }).map(b => { const pad = 3; return { x0: Math.max(0, (b.x0 - pad) / k), y0: Math.max(0, (b.y0 - pad) / k), x1: Math.min(p.w, (b.x1 + pad) / k), y1: Math.min(p.h, (b.y1 + pad) / k) }; });
+  return out;
 }
 
 /* ================= analysis + plan ================= */
 async function rebuild(fresh) {
   const o = opt();
   S.viewMap = S.order ? S.order.slice() : S.pages.map((p, i) => i);
-  const pages = S.viewMap.map(i => { const p = S.pages[i]; return { lines: p.lines, w: p.w, h: p.h, name: p.name }; });
-  const an = LessonEngine.analyze(pages, { keepOrder: !!S.order });
+  const pages = S.viewMap.map(i => { const p = S.pages[i]; return { lines: p.lines, w: p.w, h: p.h, name: p.name, blobs: p.blobs || [] }; });
+  const inv = {}; S.viewMap.forEach((real, view) => inv[real] = view);
+  const headingFix = (S.headFix || []).map(f => Object.assign({}, f, { page: inv[f.page] }));
+  const textFix = (S.textFix || []).map(f => Object.assign({}, f, { page: inv[f.page] }));
+  const an = LessonEngine.analyze(pages, { keepOrder: !!S.order, headingFix, textFix, titleFix: S.titleFix || '' });
   if (!S.order) S.order = an.order.slice();
   else an.order = pages.map((p, i) => i);
   S.an = an; S.pagesView = pages;
@@ -749,6 +983,7 @@ async function rebuild(fresh) {
   renderAll();
   setProgress(0.72, 'Finding pictures…');
   await resolveAll();
+  improveGalleryHeadings();
   setProgress(1, 'Done. Check the preview, then click “Download PPT”.');
   renderAll();
 }
@@ -777,8 +1012,22 @@ function cropToData(page, r, maxW = 1400) {
   c.getContext('2d').drawImage(page.img, r.x0, r.y0, w, h, 0, 0, c.width, c.height);
   return { data: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height, src: 'book' };
 }
+function blobForCaption(seg) {
+  const v = S.pagesView[seg.page]; if (!v || !v.blobs) return null;
+  let above = null, ba = 1e9, below = null, bb = 1e9;
+  for (const b of v.blobs) {
+    const ov = Math.min(b.x1, seg.x1 + seg.h) - Math.max(b.x0, seg.x0 - seg.h);
+    if (ov < Math.min(b.x1 - b.x0, seg.x1 - seg.x0) * 0.4) continue;
+    const ga = seg.y0 - b.y1, gb = b.y0 - seg.y1;
+    if (ga >= -seg.h && ga < Math.max(seg.h * 4, (b.y1 - b.y0) * 0.5) && ga < ba) { ba = ga; above = b; }
+    else if (gb >= -seg.h * 0.5 && gb < seg.h * 1.2 && gb < bb) { bb = gb; below = b; }
+  }
+  return above;   // book pictures sit above their names
+}
 function captionCrop(seg) {
   const page = pageImgFor(seg.page);
+  const bl = blobForCaption(seg);
+  if (bl) { bl.used = true; return cropToData(page, bl); }
   const pool = (S.pagesView[seg.page].segs || []).filter(s => s.kind !== 'noise' && s.kind !== 'caprow');
   const row = pool.filter(s => s.kind === 'caption' && Math.abs(s.y0 - seg.y0) < seg.h * 1.6).sort((a, b) => a.x0 - b.x0);
   const cx = (seg.x0 + seg.x1) / 2, segW = seg.x1 - seg.x0;
@@ -801,14 +1050,24 @@ function captionCrop(seg) {
 function attachSlots() {
   for (const s of S.slides) {
     if (s.type === 'title') s.slots = s.images.map((i, j) => Object.assign(newSlot(i.q, null), { fun: j === 0, exact: j === 1 }));
-    else if (s.type === 'text') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
+    else if (s.type === 'text') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true, bookPic: bookPicFor(s) }));
     else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
-    else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true }));
+    else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: it.hint || '' }));
     else if (s.type === 'photo') {
       const pg = pageImgFor(s.crop.page);
       s.slots = [{ q: '', fixed: true, cands: [], i: 0, img: cropToData(pg, { x0: s.crop.x0, x1: Math.min(pg.w, s.crop.x1), y0: s.crop.y0, y1: Math.min(pg.h, s.crop.y1) }, 1800) }];
     } else s.slots = [];
   }
+}
+function bookPicFor(s) {
+  const r = s.sec && s.sec.region; if (!r) return null;
+  const v = S.pagesView[r.page]; if (!v || !v.blobs) return null;
+  // pictures inside this section's part of the page that are not a labelled item picture
+  const caps = (v.segs || []).filter(x => x.kind === 'caption');
+  const boxes = (v.segs || []).filter(x => x.kind === 'fact' || x.kind === 'exercise');
+  const inside = v.blobs.filter(b => { const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; if (boxes.some(f => Math.abs(cy - f.y1) < (b.y1 - b.y0) * 1.2 && cx > f.x0 - (b.x1 - b.x0) && cx < f.x1 + (b.x1 - b.x0) * 1.5)) return false; return cx >= r.x0 && cx <= r.x1 && cy >= r.y0 && cy <= r.y1 && (b.y1 - b.y0) * (b.x1 - b.x0) > v.w * v.h * 0.01 && !caps.some(c => blobForCaption(c) === b); });
+  if (!inside.length) return null;
+  return Object.assign({ page: r.page }, inside[(s.part || 0) % inside.length]);
 }
 function newSlot(q, seg) { return { q, seg, cands: null, i: -1, img: null, loading: false }; }
 
@@ -819,6 +1078,35 @@ async function srcWikipedia(q) {
   const j = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=800&redirects=1&generator=search&gsrlimit=4&gsrsearch=${encodeURIComponent(q)}`);
   const ps = Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index);
   return ps.filter(p => p.thumbnail && !/\.svg/i.test(p.thumbnail.source) && !/(logo|flag|map|coat_of_arms|seal)/i.test(p.thumbnail.source)).map(p => p.thumbnail.source);
+}
+const DESC = {};
+const HINTMAP = { root: 'vegetable', roots: 'vegetable', stem: 'plant', stems: 'plant', leaves: 'plant', leaf: 'plant', flower: 'plant', flowers: 'plant', fruit: 'fruit', fruits: 'fruit', vegetable: 'vegetable', vegetables: 'vegetable', seed: 'grain', seeds: 'grain', grain: 'grain', grains: 'grain', pulses: 'pulse', spice: 'spice', spices: 'spice', oil: 'oil', oils: 'oil', beverage: 'drink', beverages: 'drink', drink: 'drink', drinks: 'drink', medicine: 'plant', medicines: 'plant', fibre: 'fibre', fibres: 'fibre', fiber: 'fibre', fibers: 'fibre', animal: 'animal', animals: 'animal', bird: 'bird', birds: 'bird', insect: 'insect', insects: 'insect', tree: 'tree', trees: 'tree', plant: 'plant', plants: 'plant' };
+const GOOD_DESC = /(plant|vegetable|fruit|food|herb|spice|tree|crop|flower|cereal|grain|legume|seed|drink|beverage|oil|fibre|fiber|fabric|cloth|garment|bag|animal|bird|insect|mammal|species|genus|cultivar|root|leaf|tuber|bulb|dish|ingredient|product|tool|object|vehicle)/i;
+const BAD_DESC = /(film|album|song|band|company|singer|actor|actress|politician|village|town|city|district|footballer|cricketer|novel|video game|disambiguation|television|series|magazine|brand|software|surname|given name|rapper|journal|episode|character|book|airline|ship|station|river|mountain|record label)/i;
+async function srcWikipediaExact(item, hint) {
+  const h = HINTMAP[(hint || '').toLowerCase()] || '';
+  const tryQ = async q => {
+    const j = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|description&piprop=thumbnail&pithumbsize=800&redirects=1&generator=search&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}`);
+    return Object.values((j.query || {}).pages || {});
+  };
+  let ps = [];
+  try { ps = await tryQ(h ? item + ' ' + h : item); } catch (e) {}
+  if (h) { try { ps = ps.concat(await tryQ(item)); } catch (e) {} }
+  const il = item.toLowerCase(), first = il.split(' ')[0];
+  const scored = [];
+  const seen = new Set();
+  for (const p of ps) {
+    if (seen.has(p.title)) continue; seen.add(p.title);
+    const t = (p.title || '').toLowerCase(), d = p.description || '';
+    let sc = 0;
+    if (t === il || t === il + 's' || t.replace(/s$/, '') === il) sc += 4; else if (t.includes(first)) sc += 1.5;
+    if (GOOD_DESC.test(d)) sc += 2;
+    if (h && d.toLowerCase().includes(h)) sc += 1;
+    if (BAD_DESC.test(d) || BAD_DESC.test(t)) sc -= 6;
+    if (!DESC[il] || sc > DESC[il].sc) DESC[il] = { d, sc };
+    if (p.thumbnail && sc >= 3 && !/\.svg/i.test(p.thumbnail.source) && !/(logo|flag|map|coat_of_arms|seal|chart)/i.test(p.thumbnail.source)) scored.push({ u: p.thumbnail.source, sc });
+  }
+  return scored.sort((a, b) => b.sc - a.sc).map(x => x.u);
 }
 async function srcCommons(q) {
   const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
@@ -837,8 +1125,8 @@ async function srcOpenverse(q, cat, need) {
     }).map(r => r.thumbnail || r.url).filter(Boolean);
   } catch (e) { if (String(e.message) === '429') openverseOff = true; return []; }
 }
-async function webCands(q, exact, fun) {
-  const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '') + (fun ? 'f' : '');
+async function webCands(q, exact, fun, hint) {
+  const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '') + (fun ? 'f' : '') + '|' + (hint || '');
   if (QCACHE[key]) return QCACHE[key];
   const lists = [];
   const safe = async f => { try { return await f(); } catch (e) { return []; } };
@@ -850,6 +1138,10 @@ async function webCands(q, exact, fun) {
     lists.push(await safe(() => srcOpenverse(q, 'illustration', q)));
     lists.push(await safe(() => srcOpenverse(q + ' for kids', null, q)));
     lists.push(await safe(() => srcWikipedia(q)));
+  } else if (exact) {
+    // a named thing: only pictures that Wikipedia confirms are that thing, then labelled photos
+    lists.push(await safe(() => srcWikipediaExact(q, hint)));
+    lists.push(await safe(() => srcOpenverse(q + (HINTMAP[hint] ? ' ' + HINTMAP[hint] : ''), 'photograph', q)));
   } else {
     lists.push(await safe(() => srcWikipedia(q)));
     lists.push(await safe(() => srcOpenverse(q, 'photograph', q)));
@@ -880,13 +1172,14 @@ async function fetchAsData(url) {
 }
 async function buildCands(slot) {
   const o = opt();
-  const book = slot.seg && S.an ? { book: true } : null;
+  const book = slot.seg && S.an ? { book: true } : slot.bookPic ? { bookPic: slot.bookPic } : null;
   let web = [];
-  if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact, !!slot.fun)).map(u => ({ url: u }));
+  if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact, !!slot.fun, slot.hint || '')).map(u => ({ url: u }));
   if (o.src === 'web') return web;
   if (o.src === 'pages') return book ? [book] : web.length ? [] : [];
   if (o.src === 'book') return book ? [book, ...web] : web;
-  return book ? [...web.slice(0, 4), book, ...web.slice(4)] : web;
+  if (book && book.bookPic) return [book, ...web];   // the book's own picture for this text matches it best
+  return book ? [...web.slice(0, 3), book, ...web.slice(3)] : web;
 }
 async function advance(slot, step = 1) {
   if (slot.fixed) return;
@@ -899,7 +1192,7 @@ async function advance(slot, step = 1) {
     if (c.failed) continue;
     if (c.url && USED.has(c.url) && t < n - 1 && step === 1 && !slot.img) continue;
     try {
-      const im = c.book ? captionCrop(slot.seg) : await fetchAsData(c.url);
+      const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(slot.bookPic.page != null ? slot.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
       slot.img = im; if (c.url) USED.add(c.url);
       break;
@@ -1096,6 +1389,19 @@ function fitRect(box, im) {
   return { x: x + (w - fw) / 2, y: y + (h - fh) / 2, w: fw, h: fh };
 }
 
+const CAT_WORDS = [['root', 'Roots'], ['tuber', 'Stems'], ['stem', 'Stems'], ['leaf', 'Leaves'], ['leafy', 'Leaves'], ['flower', 'Flowers'], ['fruit', 'Fruits'], ['vegetable', 'Vegetables'], ['cereal', 'Grains'], ['grain', 'Grains'], ['legume', 'Pulses'], ['spice', 'Spices'], ['herb', 'Herbs'], ['oil', 'Oils'], ['beverage', 'Beverages'], ['drink', 'Drinks'], ['medicin', 'Medicines'], ['fibre', 'Fibres'], ['fiber', 'Fibres'], ['bird', 'Birds'], ['insect', 'Insects'], ['mammal', 'Animals'], ['animal', 'Animals'], ['tree', 'Trees']];
+function improveGalleryHeadings() {
+  for (const s of S.slides) {
+    if (s.type !== 'gallery' || (s.conf != null && s.conf >= 0.85)) continue;
+    const descs = s.items.map(it => ((DESC[it.label.toLowerCase()] || {}).d || '') + ' ' + it.label).map(x => x.toLowerCase());
+    let best = null, bc = 0;
+    for (const [w, name] of CAT_WORDS) { const c = descs.filter(d => d.includes(w)).length; if (c > bc) { bc = c; best = name; } }
+    if (best && bc >= Math.max(2, Math.ceil(s.items.length / 2)) && !new RegExp(best.slice(0, 4), 'i').test(s.heading)) {
+      s.heading = /\beat/i.test(s.heading) ? best + ' We Eat' : best;
+      s.conf = 0.8; s.autoHead = true;
+    }
+  }
+}
 function bgFor(th, s, si) {
   if (th.kids) return kidsBg(si, s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : 'page');
   return s.type === 'title' ? th.bgTitle() : th.bg();
@@ -1109,9 +1415,16 @@ function renderAll() {
     const k = s.type === 'text' ? tk++ : 0;
     const wrap = document.createElement('div'); wrap.className = 'sw';
     const kind = { title: 'Title', text: s.fact ? 'Fact' : 'Lesson', gallery: 'Pictures', recap: 'Revision', photo: 'Book page', end: 'Well done' }[s.type];
-    wrap.innerHTML = `<div class="meta"><span>Slide ${si + 1} · ${kind}</span></div>`;
+    wrap.innerHTML = `<div class="meta"><span>Slide ${si + 1} · ${kind}${s.conf != null && s.conf < 0.85 ? '<span class="badge" title="The book text here was hard to read. Please check the heading and sentences against the book.">⚠ please check</span>' : ''}</span><span class="acts"></span></div>`;
+    const acts = wrap.querySelector('.acts');
+    if (s.sec && s.sec.region) {
+      const bk = document.createElement('button'); bk.className = 'bk'; bk.textContent = '📖 book';
+      bk.title = 'Show this part of the book page';
+      bk.onclick = () => { const ex = wrap.querySelector('.bookv'); if (ex) { ex.remove(); return; } const r = s.sec.region, pg = pageImgFor(r.page); const im = document.createElement('img'); im.className = 'bookv'; im.src = cropToData(pg, { x0: r.x0, x1: r.x1, y0: r.y0, y1: Math.min(r.y1, r.y0 + pg.h * 0.6) }, 900).data; wrap.appendChild(im); };
+      acts.appendChild(bk);
+    }
     const del = document.createElement('button'); del.textContent = '✕ remove'; del.onclick = () => { S.slides.splice(si, 1); renderAll(); };
-    wrap.querySelector('.meta').appendChild(del);
+    acts.appendChild(del);
     const sl = document.createElement('div'); sl.className = 'slide';
     sl.style.backgroundImage = `url(${bgFor(th, s, si)})`;
     for (const e of layout(s, k, th, si)) {
@@ -1183,9 +1496,9 @@ function saveEdit(s, bind, text) {
   const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
   if (bind === 'title') s.title = lines.join(' ');
   else if (bind === 'subtitle') s.subtitle = lines.join(' ');
-  else if (bind === 'heading') s.heading = lines.join(' ');
+  else if (bind === 'heading') { s.heading = lines.join(' '); s.conf = 1; }
   else if (bind === 'context') s.context = lines.join(' ');
-  else if (bind === 'sentences') s.sentences = lines.map(l => l.replace(/^✔\s*/, ''));
+  else if (bind === 'sentences') { s.sentences = lines.map(l => l.replace(/^(✔|\d+\.)\s*/, '')); s.conf = 1; }
   else if (bind && bind.startsWith('label:')) s.items[+bind.slice(6)].label = lines.join(' ');
   if (opt().theme === 'circuit') { // caps theme: keep the user's text but store it readable
     const lc = v => v && v === v.toUpperCase() ? v.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase()) : v;
