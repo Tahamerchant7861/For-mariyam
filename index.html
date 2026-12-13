@@ -161,10 +161,10 @@
 <div id="tabQP" hidden>
   <section class="card">
     <div class="btns">
-      <button id="qp_upload" class="big">🖼️ Upload lesson / paper photos</button>
+      <button id="qp_upload" class="big">🖼️ Upload textbook pages or old papers</button>
       <button id="qp_blank" class="big alt">✏️ Make a paper without photos</button>
     </div>
-    <p class="hint">Upload the lesson pages or old question papers. The tool reads them, finds the subject and the kinds of questions, and makes a new paper in your school's format with an answer key.</p>
+    <p class="hint">Upload photos of the textbook lessons for the exam (ICSE Class 1), or old question papers – or both. The tool works out which they are, finds the subject and the topics, and makes a new 40-mark paper in your school's format, with an answer key.</p>
     <input type="file" id="qp_file" multiple accept="image/*" hidden>
     <div class="grid">
       <div><label>School name</label><input type="text" id="qp_school" value="CHAVARA PUBLIC SCHOOL, SHAHADA"></div>
@@ -2164,6 +2164,34 @@ function hideLetters(r, w) { return w.split('').map((ch, i) => i > 0 && i < w.le
 function rhymeOf(lines) { const ends = lines.map(l => l.replace(/[^A-Za-z ]/g, '').trim().split(' ').pop().toLowerCase()); const pairs = []; for (let i = 0; i < ends.length - 1; i += 2) pairs.push(ends[i] + '–' + ends[i + 1]); return pairs.join(', '); }
 function evalSimple(s) { const m = String(s).replace(/[−–]/g, '-').match(/(\d+)\s*([+\-])\s*(\d+)/); if (!m) return ''; return m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3]; }
 
+/* ---------- textbook topics → question types (ICSE Class 1 style lessons) ---------- */
+const TOPIC_OF = {
+  m_fill: /tens? and ones|place value|ordinal|first|second|third|fourth|digits?|zero/i,
+  m_names: /number names?|numbers? (from )?\d+ to \d+|fifty|sixty|seventy|eighty|ninety|hundred|in words/i,
+  m_heavy: /heav(y|ier|iest)|light(er|est)?\b|weight|weigh/i,
+  m_compare: /greater than|less than|smaller than|bigger than|compar|more than|fewer|[<>]/i,
+  m_order: /ascending|smallest|biggest|greatest|order|arrange/i,
+  m_capacity: /capacity|holds? more|holds? less|container|jug|bucket/i,
+  m_length: /length|long(er|est)?|short(er|est)?|centimet|measur|ruler|scale|tall(er)?/i,
+  m_answers: /add(ition)?|subtract(ion)?|plus|minus|take away|sum/i,
+  m_balance: /balance|weigh/i,
+  m_tick: /smallest|greatest|biggest/i,
+  m_abacus: /abacus|beads/i,
+  m_columns: /in columns|carry|borrow|tens and ones/i,
+  m_word: /word problems?|story sums?|how many .* in all|how many .* left/i,
+  m_numline: /number line/i,
+  m_dots: /cross(ing)? out|take away/i,
+  m_circle: /smaller than|bigger than/i,
+  m_pattern: /patterns?/i,
+  m_beforeafter: /before|after|between/i,
+  m_counting: /count(ing)? (on|forward|back)|skip count/i,
+  m_mle: /more|less|equal/i,
+  m_roll: /roll|slide|shapes? around us|solid shapes?/i,
+  m_orderdesc: /descending|biggest to smallest|greatest to smallest/i,
+  g_common: /common nouns?/i, g_gender: /gender|masculine|feminine|male|female/i, g_alpha: /alphabetical|abc order|dictionary/i,
+  g_rhyme: /rhym|poem/i, g_cp: /proper nouns?/i, g_plural: /plural|singular|one and many/i, g_pronoun: /pronouns?/i,
+  g_adj: /adjectives?|describing words/i, g_vowel: /vowels?/i, g_article: /\ba\b.*\ban\b|articles?/i, g_opposite: /opposites?/i, g_onemany: /one and many|one or many/i, g_fill: /nouns?|verbs?|naming words|action words/i
+};
 /* ---------- subject + question-type detection from the photos ---------- */
 const SUBJ_ORDER = {
   maths: ['m_fill', 'm_names', 'm_heavy', 'm_compare', 'm_order', 'm_capacity', 'm_length', 'm_answers', 'm_balance', 'm_tick', 'm_abacus', 'm_columns', 'm_word', 'm_numline', 'm_dots', 'm_circle', 'm_pattern', 'm_beforeafter', 'm_counting', 'm_mle', 'm_roll', 'm_orderdesc'],
@@ -2185,7 +2213,17 @@ function detectSubject(t) {
     evs: (l.match(/\b(plant|plants|animal|animals|water|family|food|house|body|clothes|air|leaves|roots|festival|school)\b/g) || []).length };
   return Object.entries(sc).sort((a, b) => b[1] - a[1])[0][0];
 }
-function detectTypes(t, subj) { return SUBJ_ORDER[subj].filter(id => T[id].detect && T[id].detect.test(t)); }
+function isQuestionPaper(t) { return ((t.match(/question\s*[-–—:]?\s*[a-m]\b|roll\s*no|marks\s*[:;]|semester|assessment|time\s*:?\s*\d\s*hrs?/gi) || []).length) >= 3; }
+function detectTypes(t, subj) {
+  // old question papers: use the question instructions found; textbook pages: use the topics talked about (2+ mentions)
+  const paper = isQuestionPaper(t); QP.kind = paper ? 'paper' : 'textbook';
+  return SUBJ_ORDER[subj].filter(id => {
+    if (T[id].detect && T[id].detect.test(t)) return true;
+    if (paper) return false;
+    const re = TOPIC_OF[id]; if (!re) return false;
+    const g = new RegExp(re.source, 'gi'); return (t.match(g) || []).length >= 2;
+  });
+}
 function detectHeader(t) {
   const lines = t.split('\n').map(x => x.trim()).filter(Boolean);
   let school = (lines.find(l => /SCHOOL/.test(l) && l.replace(/[^A-Z]/g, '').length > 8) || '').replace(/[^A-Za-z ,.'&-]/g, '').replace(/\s+/g, ' ').trim();
@@ -2220,7 +2258,12 @@ function buildPaper() {
   // the paper follows the sample paper's set; extra kinds found in the photos are listed (unticked) to swap in
   const def = SUBJ_DEFAULT[subj];
   const qs = ordered.map(id => newQ(id));
-  qs.forEach(q => { q.on = def.includes(q.type); });
+  // lesson topics found in the textbook photos come first; the sample paper's set fills up the marks
+  if (QP.kind === 'textbook' && found.length >= 3) {
+    let m = 0; qs.forEach(q => { q.on = false; });
+    qs.filter(q => QP.found.has(q.type)).forEach(q => { if (m + q.marks <= target) { q.on = true; m += q.marks; } });
+    qs.filter(q => !q.on && def.includes(q.type)).forEach(q => { if (m + q.marks <= target) { q.on = true; m += q.marks; } });
+  } else qs.forEach(q => { q.on = def.includes(q.type); });
   const on = () => qs.filter(q => q.on);
   let total = on().reduce((a, q) => a + q.marks, 0);
   for (let i = qs.length - 1; i >= 0 && total > target; i--) if (qs[i].on && !QP.found.has(qs[i].type) && on().length > 6) { qs[i].on = false; total -= qs[i].marks; }
@@ -2242,7 +2285,7 @@ function renderEditor() {
     const d = document.createElement('div'); d.className = 'qcard' + (q.on ? '' : ' off');
     const letter = q.on ? 'Question – ' + LET[L++] : 'Not in paper';
     d.innerHTML = `<div class="qhead"><label class="qon"><input type="checkbox" ${q.on ? 'checked' : ''}> <b>${letter}</b></label>
-      <span class="qname">${esc(q.name)}${QP.found && QP.found.has(q.type) ? ' <span class="qfound" title="This kind of question is in your photos">from your photos</span>' : ''}</span>
+      <span class="qname">${esc(q.name)}${QP.found && QP.found.has(q.type) ? ' <span class="qfound" title="Found in the photos you uploaded">in your photos</span>' : ''}</span>
       <span class="qctl"><label>Marks <input type="number" class="qm" min="0" max="20" value="${q.marks}"></label>
       <label class="qopt"><input type="checkbox" class="qo" ${q.optional ? 'checked' : ''}> Optional: attempt any <input type="number" class="qn" min="1" max="10" value="${q.anyN}"></label>
       <button class="qb qre" title="Make new numbers / words">🔄 new</button><button class="qb qup" title="Move up">↑</button><button class="qb qdn" title="Move down">↓</button><button class="qb qdel" title="Remove">✕</button></span></div>
@@ -2460,7 +2503,9 @@ async function qpRun(files) {
     readCfg(); buildPaper(); renderEditor();
     $('#qp_edit').hidden = false;
     const f = [...(QP.found || [])].map(id => T[id].name);
-    st.textContent = files && files.length ? `Done. Subject: ${SUBJ_NAME[QP.subject]}. Question types found in your photos: ${f.length ? f.join(', ') : 'none clearly readable'} – the rest follow your sample paper.` : `Paper ready (${SUBJ_NAME[QP.subject]}).`;
+    st.textContent = files && files.length ? (QP.kind === 'paper'
+      ? `Done. These look like old question papers (${SUBJ_NAME[QP.subject]}). Kinds of questions found: ${f.length ? f.join(', ') : 'none clearly readable'}. The new paper follows your sample's format; the extra kinds are listed below, unticked, to add if you want.`
+      : `Done. These look like textbook pages (${SUBJ_NAME[QP.subject]}). Topics found: ${f.length ? f.join(', ') : 'none clearly readable'}. Questions on these topics come first; the rest follow your sample paper. Untick, add or change anything below.`) : `Paper ready (${SUBJ_NAME[QP.subject]}).`;
     $('#qp_bar').style.width = '100%';
   } catch (e) { console.error(e); st.innerHTML = '<span class="err">Something went wrong: ' + esc(e.message || e) + '</span>'; }
 }
