@@ -58,7 +58,7 @@
   .el.img:hover::after{content:"↻ next picture";position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 6px;border-radius:4px}
   .imgtools{position:absolute;top:3px;left:3px;display:none;gap:3px}
   .el.img:hover .imgtools{display:flex}
-  .aiload{position:absolute;bottom:4px;left:4px;background:#7048e8;color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 7px;border-radius:9px}
+  .aiload{position:absolute;bottom:4px;left:4px;z-index:3;background:#7048e8;color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 7px;border-radius:9px}
   .imgtools .cnt{background:rgba(255,255,255,.85);color:#222}
   .imgtools span{background:rgba(0,0,0,.65);color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 6px;border-radius:4px;cursor:pointer}
   .note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
@@ -1294,11 +1294,12 @@ async function advance(slot, step = 1) {
     slot.i = (slot.i + step + n) % n;
     const c = slot.cands[slot.i];
     if (c.failed) continue;
+    if (c.used && t < n - 1 && slot.cands.some(x => !x.failed && !x.used)) continue;   // new pictures first
     if (c.url && USED.has(c.url) && t < n - 1 && step === 1 && !slot.img) continue;
     try {
       const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
-      setSlotImg(slot, im); if (c.url) USED.add(c.url);
+      setSlotImg(slot, im); c.used = true; if (c.url) USED.add(c.url);
       break;
     } catch (e) { c.failed = true; }
   }
@@ -1327,7 +1328,10 @@ async function aiGenerate(job) {
     slot.aiSeed = (slot.aiSeed || Math.floor(Math.random() * 90000) + 1000) + 1;
     try {
       const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 120000);
-      const r = await fetch(aiUrl(job.prompt, slot.aiSeed), { mode: 'cors', signal: ctl.signal }); clearTimeout(tm);
+      let r;
+      try { r = await fetch(aiUrl(job.prompt, slot.aiSeed), { mode: 'cors', signal: ctl.signal }); }
+      catch (e1) { r = await fetch('https://wsrv.nl/?url=' + encodeURIComponent(aiUrl(job.prompt, slot.aiSeed)) + '&output=jpg', { mode: 'cors', signal: ctl.signal }); }
+      clearTimeout(tm);
       if (r.status === 429) { await sleep(20000); continue; }
       if (!r.ok) throw new Error(r.status);
       const b = await r.blob(); if (!/^image\//.test(b.type)) throw new Error('type');
@@ -1350,14 +1354,14 @@ async function aiRun() {
   if (AI.busy) return; AI.busy = true; aiStatus();
   while (AI.q.length && !AI.off) {
     const job = AI.q.shift();
-    if (job.slot.locked && !job.manual) { aiStatus(); continue; }
+    if (job.slot.locked && !job.manual && !job.keep) { aiStatus(); continue; }
     job.slot.aiLoading = true; aiStatus();
     try {
       const im = await aiGenerate(job);
       if (job.keep && job.slot.img && !job.manual) { job.slot.hist = job.slot.hist || [job.slot.img]; if (!job.slot.hist.includes(job.slot.img)) job.slot.hist.push(job.slot.img); job.slot.hist.push(im); if (job.slot.hi == null) job.slot.hi = job.slot.hist.indexOf(job.slot.img); }
       else setSlotImg(job.slot, im, job.manual);
       AI.done++; AI.fail = 0;
-    } catch (e) { AI.fail++; if (AI.fail >= 4 && !AI.done) { AI.off = true; } }
+    } catch (e) { AI.fail++; if (job.manual) flash('The free AI picture service did not answer this time. Tap again later, or use ⤒ / 🔍 / G.'); if (AI.fail >= 4 && !AI.done) { AI.off = true; } }
     job.slot.aiLoading = false;
     renderAll(); aiStatus();
   }
@@ -1809,9 +1813,23 @@ function renderAll() {
           const role = s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : s.type === 'gallery' ? 'item' : 'text';
           const nextPic = async () => {
             if (slotStep(slot, 1)) { renderAll(); return; }
-            if (slot.inset) { d.style.opacity = .5; await advance(slot); slot.locked = true; renderAll(); return; }   // small picture: next book / internet picture
-            if (aiOn()) { slot.locked = true; aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ Making a new picture… (about 15–30 seconds)'); renderAll(); return; }
-            d.style.opacity = .5; await advance(slot); slot.locked = true; renderAll();
+            d.style.opacity = .5;
+            const before = slot.img;
+            if (!slot.cands) slot.cands = await buildCands(slot);
+            let untried = slot.cands.filter(c => !c.failed && !c.used).length;
+            if (!untried && !slot.refetched) {   // search again once (the first search may have been slow or empty)
+              slot.refetched = true;
+              try { const more = await buildCands(slot), have = new Set(slot.cands.map(c => c.url || '')); more.forEach(c => { if (!c.url || !have.has(c.url)) slot.cands.push(c); }); } catch (e) {}
+              untried = slot.cands.filter(c => !c.failed && !c.used).length;
+            }
+            if (untried || slot.cands.filter(c => !c.failed).length > 1) { await advance(slot); }
+            slot.locked = true;
+            if (slot.img && slot.img !== before) {
+              if (aiOn() && !slot.inset && !AI.q.some(j => j.slot === slot)) aiQueue(s, slot, role, { keep: true, manual: false, front: false });   // a cartoon will be added to ◀ ▶ quietly
+              renderAll(); return;
+            }
+            if (aiOn()) { aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ No more ready pictures – drawing a new cartoon (15–60 seconds)…'); renderAll(); return; }
+            flash('No more pictures found for this one. Use ⤒ (your own picture), 🔍 (search) or G (Google).'); renderAll();
           };
           d.onclick = ev => { if (ev.target.closest('.imgtools')) return; nextPic(); };
           if (slot.aiLoading) { const sp = document.createElement('div'); sp.className = 'aiload'; sp.textContent = '✨ drawing…'; d.appendChild(sp); }
