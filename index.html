@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>For Mariyam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap">
 <style>
   :root{--ink:#14213d;--muted:#5c6b85;--line:#dfe5ee;--bg:#f4f7fb;--acc:#1565c0;--acc2:#0d47a1;--ok:#2e7d32;--warn:#b26a00}
   *{box-sizing:border-box}
@@ -65,6 +66,8 @@
   .tabs{max-width:1180px;margin:12px auto 0;padding:0 18px;display:flex;gap:8px}
   .tab{border:1px solid var(--line);background:#fff;border-radius:10px 10px 0 0;padding:10px 18px;font-size:15px;font-weight:600;cursor:pointer;color:var(--muted)}
   .tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:2px 14px}
+  .tpk{padding:6px 4px;border-bottom:1px dashed var(--line)}
   .qcard{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:#fbfdff}
   .qcard.off{opacity:.55}
   .qhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
@@ -169,13 +172,20 @@
     <div class="grid">
       <div><label>School name</label><input type="text" id="qp_school" value="CHAVARA PUBLIC SCHOOL, SHAHADA"></div>
       <div><label>Exam</label><input type="text" id="qp_exam" value="SEMESTER – II (2026-27)"></div>
-      <div><label>Subject</label><select id="qp_subj"><option value="auto">Auto-detect from photos</option><option value="maths">Maths</option><option value="english">English Grammar</option><option value="evs">EVS</option></select></div>
+      <div><label>Subject</label><select id="qp_subj"><option value="auto">Auto-detect from photos</option><option value="maths">Maths</option><option value="englit">English (Reader)</option><option value="english">English Grammar</option><option value="evs">EVS</option><option value="hindi">Hindi</option><option value="gk">G.K.</option><option value="computer">Computer</option><option value="moral">Value Education</option></select></div>
       <div><label>Class</label><input type="text" id="qp_class" value="1st ____"></div>
       <div><label>Time</label><input type="text" id="qp_time" value="2 hrs"></div>
       <div><label>Total marks</label><input type="text" id="qp_marks" value="40"></div>
       <div><label>Date</label><input type="text" id="qp_date" value="___/___/2026"></div>
       <div><label>Maths: numbers up to</label><input type="text" id="qp_max" value="100"></div>
     </div>
+  </section>
+  <section class="card" id="qp_choose" hidden>
+    <div style="font-weight:700;font-size:16px;margin-bottom:8px">Choose the subject and the lessons for this paper</div>
+    <div class="grid" style="margin-top:0"><div><label>Subject</label><select id="qp_csubj"><option value="maths">Maths</option><option value="englit">English (Reader)</option><option value="english">English Grammar</option><option value="evs">EVS</option><option value="hindi">Hindi</option><option value="gk">G.K.</option><option value="computer">Computer</option><option value="moral">Value Education</option></select></div></div>
+    <div style="margin:10px 0 4px;font-weight:600">Lessons / topics in this exam</div>
+    <div id="qp_topics" class="tgrid"></div>
+    <div class="topbar" style="margin-top:10px"><button id="qp_make" class="big green">📝 Make the paper</button><button id="qp_tall" class="small">Tick all</button><button id="qp_tnone" class="small">Untick all</button></div>
   </section>
   <section class="card" id="qp_prog" hidden>
     <div class="barw" style="height:12px;background:#e6ebf2;border-radius:6px;overflow:hidden"><div id="qp_bar" style="height:100%;width:0;background:linear-gradient(90deg,#1565c0,#42a5f5)"></div></div>
@@ -1993,7 +2003,7 @@ const BANK = {
 /* ---------- question types ---------- */
 // kind = how the question is drawn in the PDF; gen(r, cfg) → {items, ans}
 const T = {};
-const PER_ITEM = new Set(['g_fill', 'g_gender', 'g_alpha', 'g_cp', 'g_pronoun', 'g_adj', 'g_opposite', 'e_fill', 'e_match', 'e_tf', 'e_missing', 'e_oneword']);
+const PER_ITEM = new Set(['gk_national', 'gk_young', 'gk_sounds', 'gk_homes', 'gk_helpers', 'gk_odd', 'gk_fill', 'gk_transport', 'gk_tf', 'c_fill', 'c_parts', 'c_name', 'c_tf', 'c_uses', 'v_fill', 'v_tf', 'v_habits', 'el_fill', 'el_tf', 'el_who', 'el_words', 'h_swar', 'h_vyanjan', 'h_word', 'h_vilom', 'h_ekanek', 'h_ginti', 'g_fill', 'g_gender', 'g_alpha', 'g_cp', 'g_pronoun', 'g_adj', 'g_opposite', 'e_fill', 'e_match', 'e_tf', 'e_missing', 'e_oneword']);
 const PER_TWO = new Set(['g_plural', 'g_article', 'e_examples']);   // two items per mark … here: one mark per pair
 function def(id, o) { T[id] = Object.assign({ id, optional: false, anyN: 2 }, o); }
 
@@ -2117,17 +2127,150 @@ def('g_onemany', { subj: 'english', name: 'One or many', marks: 2, instr: "Write
 
 // ===== EVS (uses the lesson text when lesson pages are uploaded) =====
 def('e_fill', { subj: 'evs', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answer.', kind: 'list', detect: /fill in the blanks/i,
-  gen(r, c) { const N = c.n || 5; const L = lessonFill(r, N); const need = N - L.length; const B = pickN(r, BANK.evsFill, need).map(x => [`${x[0].replace('____', '________')} (${r() < .5 ? x[1] + ' / ' + x[2] : x[2] + ' / ' + x[1]})`, x[1]]); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+  gen(r, c) { const N = c.n || 5; const L = lessonFill(r, N); const need = N - L.length; const B = pickN(r, evsPool('fill'), need).map(x => [`${x[0].replace('____', '________')} (${r() < .5 ? x[1] + ' / ' + x[2] : x[2] + ' / ' + x[1]})`, x[1]]); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
 def('e_match', { subj: 'evs', name: 'Match the pairs', marks: 5, instr: 'Match the pairs.', kind: 'match', detect: /match the pair|match the following/i,
-  gen(r, c) { const N = c.n || 5; const L = lessonMatch(r, N); const B = pickN(r, BANK.evsMatch, N - L.length); const all = [...L, ...B]; return { items: all.map(p => p.join(' | ')), ans: all.map(p => `${p[0]} – ${p[1]}`) }; } });
+  gen(r, c) { const N = c.n || 5; const L = lessonMatch(r, N); const B = pickN(r, evsPool('match'), N - L.length); const all = [...L, ...B]; return { items: all.map(p => p.join(' | ')), ans: all.map(p => `${p[0]} – ${p[1]}`) }; } });
 def('e_tf', { subj: 'evs', name: 'True or false', marks: 5, instr: 'Write whether the following sentences are true or false.', kind: 'tf', detect: /true or false/i,
-  gen(r, c) { const N = c.n || 5; const L = lessonTF(r, N); const B = pickN(r, BANK.evsTF, N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+  gen(r, c) { const N = c.n || 5; const L = lessonTF(r, N); const B = pickN(r, evsPool('tf'), N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
 def('e_examples', { subj: 'evs', name: 'Give two examples', marks: 4, instr: 'Write two examples of each of the following.', kind: 'examples', detect: /two examples/i,
-  gen(r, c) { const N = Math.max(2, Math.round((c.n || 4) / 1)); const L = lessonCats(r, Math.min(N, 3)); const B = pickN(r, BANK.evsCats, N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1].slice(0, 2).join(', ')) }; } });
+  gen(r, c) { const N = Math.max(2, Math.round((c.n || 4) / 1)); const L = lessonCats(r, Math.min(N, 3)); const B = pickN(r, evsPool('cats'), N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1].slice(0, 2).join(', ')) }; } });
 def('e_missing', { subj: 'evs', name: 'Missing letters', marks: 3, instr: 'Fill in the missing letters to make words.', kind: 'missing', detect: /missing letters?/i,
-  gen(r, c) { const words = [...lessonWords(r, 6), ...pickN(r, BANK.missing, 8)].filter((w, i, a) => a.indexOf(w) === i && w.length >= 4).slice(0, c.n || 3); return { items: words.map(w => hideLetters(r, w)), ans: words }; } });
+  gen(r, c) { const words = [...lessonWords(r, 6), ...pickN(r, evsPool('words').length ? evsPool('words') : BANK.missing, 8)].filter((w, i, a) => a.indexOf(w) === i && w.length >= 4).slice(0, c.n || 3); return { items: words.map(w => hideLetters(r, w)), ans: words }; } });
 def('e_oneword', { subj: 'evs', name: 'Answer in one word', marks: 3, instr: 'Answer in one word.', kind: 'lineAns', detect: /one word/i,
-  gen(r, c) { const N = c.n || 3; const L = lessonOneWord(r, Math.min(N, 3)); const B = [['Which animal gives us milk?', 'cow'], ['What do we use to brush our teeth?', 'toothbrush'], ['Which season is the hottest?', 'summer'], ['Where do fish live?', 'water'], ['Which part of a plant is under the soil?', 'root']]; const all = [...L, ...pickN(r, B, Math.max(0, N - L.length))]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+  gen(r, c) { const N = c.n || 3; const L = lessonOneWord(r, Math.min(N, 3)); const B = [['Which animal gives us milk?', 'cow'], ['What do we use to brush our teeth?', 'toothbrush'], ['Which season is the hottest?', 'summer'], ['Where do fish live?', 'water'], ['Which part of a plant is under the soil?', 'root']]; const all = [...L, ...pickN(r, evsPool('one').length ? evsPool('one') : B, Math.max(0, N - L.length))]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+
+
+// ===== GK =====
+const GK = {
+  national: [['national bird of India', 'Peacock'], ['national animal of India', 'Tiger'], ['national flower of India', 'Lotus'], ['national fruit of India', 'Mango'], ['national tree of India', 'Banyan'], ['national river of India', 'Ganga'], ['capital of India', 'New Delhi'], ['Father of the Nation', 'Mahatma Gandhi'], ['national aquatic animal of India', 'Dolphin'], ['colours in our national flag', 'three (saffron, white, green)']],
+  young: [['cow', 'calf'], ['dog', 'puppy'], ['cat', 'kitten'], ['hen', 'chick'], ['lion', 'cub'], ['sheep', 'lamb'], ['goat', 'kid'], ['horse', 'foal'], ['duck', 'duckling'], ['frog', 'tadpole']],
+  sounds: [['dog', 'barks'], ['cat', 'mews'], ['lion', 'roars'], ['cow', 'moos'], ['duck', 'quacks'], ['horse', 'neighs'], ['bird', 'chirps'], ['snake', 'hisses'], ['bee', 'buzzes'], ['elephant', 'trumpets']],
+  homes: [['lion', 'den'], ['bird', 'nest'], ['dog', 'kennel'], ['horse', 'stable'], ['cow', 'shed'], ['bee', 'hive'], ['spider', 'web'], ['rabbit', 'burrow'], ['hen', 'coop'], ['fish', 'water']],
+  helpers: [['doctor', 'treats sick people'], ['postman', 'delivers letters'], ['farmer', 'grows food'], ['cobbler', 'mends shoes'], ['tailor', 'stitches clothes'], ['teacher', 'teaches children'], ['carpenter', 'makes furniture'], ['barber', 'cuts hair'], ['potter', 'makes pots'], ['police officer', 'keeps us safe']],
+  odd: [['apple', 'mango', 'banana', 'carrot', 'carrot'], ['cow', 'goat', 'tiger', 'sheep', 'tiger'], ['bus', 'car', 'ship', 'truck', 'ship'], ['red', 'blue', 'chair', 'green', 'chair'], ['Monday', 'Sunday', 'March', 'Friday', 'March'], ['rose', 'lotus', 'lily', 'potato', 'potato'], ['eye', 'ear', 'nose', 'pen', 'pen'], ['circle', 'square', 'tiger', 'triangle', 'tiger']],
+  fill: [['There are ____ days in a week.', 'seven', 'five'], ['There are ____ months in a year.', 'twelve', 'ten'], ['A rainbow has ____ colours.', 'seven', 'four'], ['The first day of the week is ____.', 'Sunday', 'Friday'], ['We see with our ____.', 'eyes', 'ears'], ['We smell with our ____.', 'nose', 'tongue'], ['The sun rises in the ____.', 'east', 'west'], ['An aeroplane flies in the ____.', 'air', 'water'], ['A ship sails on ____.', 'water', 'land'], ['Diwali is the festival of ____.', 'lights', 'colours'], ['Holi is the festival of ____.', 'colours', 'lights']],
+  transport: { land: ['bus', 'car', 'train', 'bicycle', 'truck', 'auto-rickshaw'], water: ['ship', 'boat', 'submarine', 'ferry'], air: ['aeroplane', 'helicopter', 'hot air balloon', 'jet'] },
+  tf: [['A tiger is a pet animal.', 'False'], ['The cow gives us milk.', 'True'], ['We should cross the road at the zebra crossing.', 'True'], ['The moon shines in the day.', 'False'], ['Bees make honey.', 'True'], ['A bus has wings.', 'False'], ['Green light means go.', 'True'], ['Fish can live without water.', 'False']]
+};
+def('gk_national', { subj: 'gk', name: 'Our India (national symbols)', marks: 5, instr: 'Answer in one word.', kind: 'lineAns', detect: /national|capital of india|our country/i,
+  gen(r, c) { const ps = pickN(r, GK.national, c.n || 5); return { items: ps.map(p => `What is the ${p[0]}?`.replace('What is the Father', 'Who is the Father').replace('What is the colours', 'How many colours are')), ans: ps.map(p => p[1]) }; } });
+def('gk_young', { subj: 'gk', name: 'Animals and their young ones', marks: 5, instr: 'Match the animals with their young ones.', kind: 'match', detect: /young ones?/i,
+  gen(r, c) { const ps = pickN(r, GK.young, c.n || 5); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('gk_sounds', { subj: 'gk', name: 'Animal sounds', marks: 5, instr: 'Fill in the blanks with the sounds the animals make.', kind: 'list', detect: /sounds?/i,
+  gen(r, c) { const ps = pickN(r, GK.sounds, c.n || 5); const all = GK.sounds.map(x => x[1]); return { items: ps.map(p => { const o = pick(r, all.filter(x => x !== p[1])); return `A ${p[0]} ________. (${r() < .5 ? p[1] + ' / ' + o : o + ' / ' + p[1]})`; }), ans: ps.map(p => p[1]) }; } });
+def('gk_homes', { subj: 'gk', name: 'Animal homes', marks: 5, instr: 'Match the animals with their homes.', kind: 'match', detect: /homes?|shelter/i,
+  gen(r, c) { const ps = pickN(r, GK.homes, c.n || 5); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('gk_helpers', { subj: 'gk', name: 'Our helpers', marks: 5, instr: 'Match the helpers with their work.', kind: 'match', detect: /helpers?|community/i,
+  gen(r, c) { const ps = pickN(r, GK.helpers, c.n || 5); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('gk_odd', { subj: 'gk', name: 'Odd one out', marks: 4, instr: 'Circle the odd one out.', kind: 'tick', detect: /odd one/i,
+  gen(r, c) { const ps = pickN(r, GK.odd, c.n || 4); return { items: ps.map(p => shuffle(r, p.slice(0, 4)).join('  ')), ans: ps.map(p => p[4]) }; } });
+def('gk_fill', { subj: 'gk', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answer.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const ps = pickN(r, GK.fill, c.n || 5); return { items: ps.map(p => `${p[0].replace('____', '________')} (${r() < .5 ? p[1] + ' / ' + p[2] : p[2] + ' / ' + p[1]})`), ans: ps.map(p => p[1]) }; } });
+def('gk_transport', { subj: 'gk', name: 'Land, water or air transport', marks: 6, instr: 'Write L for land, W for water and A for air transport.', kind: 'twoColBlank', detect: /transport/i,
+  gen(r, c) { const all = [...GK.transport.land.map(x => [x, 'L']), ...GK.transport.water.map(x => [x, 'W']), ...GK.transport.air.map(x => [x, 'A'])]; const ps = pickN(r, all, c.n || 6); return { items: ps.map(p => p[0]), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('gk_tf', { subj: 'gk', name: 'True or false', marks: 5, instr: 'Write true or false.', kind: 'tf', detect: /true or false/i,
+  gen(r, c) { const ps = pickN(r, GK.tf, c.n || 5); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+
+// ===== COMPUTER =====
+const COMP = {
+  parts: [['Monitor', 'shows pictures and words'], ['Keyboard', 'is used to type'], ['Mouse', 'is used to click and point'], ['CPU', 'is the brain of the computer'], ['Speaker', 'gives us sound'], ['Printer', 'prints on paper'], ['Headphones', 'let us listen alone']],
+  fill: [['A computer is a ____.', 'machine', 'toy'], ['The ____ is the brain of the computer.', 'CPU', 'mouse'], ['We use the ____ to type.', 'keyboard', 'monitor'], ['The ____ looks like a TV.', 'monitor', 'keyboard'], ['The mouse has ____ buttons.', 'two', 'ten'], ['A computer works with ____.', 'electricity', 'water'], ['We can draw pictures on a computer using ____.', 'Paint', 'chalk']],
+  tf: [['A computer is a machine.', 'True'], ['A computer gets tired.', 'False'], ['We should touch a computer with wet hands.', 'False'], ['A computer can help us learn.', 'True'], ['We should sit straight in front of a computer.', 'True'], ['A computer can think on its own.', 'False'], ['We should switch off the computer after use.', 'True']],
+  uses: [['school', 'to teach and learn'], ['bank', 'to keep accounts'], ['railway station', 'to book tickets'], ['hospital', 'to keep records of patients'], ['shop', 'to make bills'], ['home', 'to play games and watch films']]
+};
+def('c_fill', { subj: 'computer', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answer.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const ps = pickN(r, COMP.fill, c.n || 5); return { items: ps.map(p => `${p[0].replace('____', '________')} (${r() < .5 ? p[1] + ' / ' + p[2] : p[2] + ' / ' + p[1]})`), ans: ps.map(p => p[1]) }; } });
+def('c_parts', { subj: 'computer', name: 'Parts of a computer', marks: 5, instr: 'Match the parts of the computer with their work.', kind: 'match', detect: /parts? of (a )?computer|monitor|keyboard|mouse/i,
+  gen(r, c) { const ps = pickN(r, COMP.parts, c.n || 5); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('c_name', { subj: 'computer', name: 'Name the part', marks: 4, instr: 'Name the part of the computer.', kind: 'lineAns', detect: /name the part|identify/i,
+  gen(r, c) { const ps = pickN(r, COMP.parts, c.n || 4); return { items: ps.map(p => `I ${p[1].replace(/^is /, 'am ').replace(/^shows/, 'show').replace(/^gives/, 'give').replace(/^prints/, 'print').replace(/^let us/, 'let you')}. Who am I?`), ans: ps.map(p => p[0]) }; } });
+def('c_tf', { subj: 'computer', name: 'True or false', marks: 5, instr: 'Write true or false.', kind: 'tf', detect: /true or false/i,
+  gen(r, c) { const ps = pickN(r, COMP.tf, c.n || 5); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+def('c_uses', { subj: 'computer', name: 'Uses of a computer', marks: 4, instr: 'Match the places with how computers are used there.', kind: 'match', detect: /uses of (a )?computer/i,
+  gen(r, c) { const ps = pickN(r, COMP.uses, c.n || 4); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+
+// ===== VALUE EDUCATION =====
+const MORAL = {
+  fill: [['We should say ____ when someone helps us.', 'thank you', 'go away'], ['We should say ____ when we make a mistake.', 'sorry', 'hello'], ['We should ____ our elders.', 'respect', 'tease'], ['We should keep our surroundings ____.', 'clean', 'dirty'], ['We should share our things with ____.', 'others', 'nobody'], ['We should always speak the ____.', 'truth', 'lies'], ['We should say ____ before asking for something.', 'please', 'sorry']],
+  tf: [['We should help our friends.', 'True'], ['We should waste food.', 'False'], ['We should greet our teachers.', 'True'], ['We should fight with others.', 'False'], ['We should throw litter in the dustbin.', 'True'], ['We should waste water.', 'False'], ['We should obey our parents.', 'True']],
+  habits: [['Brushing teeth twice a day', 'good'], ['Eating junk food every day', 'bad'], ['Washing hands before eating', 'good'], ['Shouting in class', 'bad'], ['Helping at home', 'good'], ['Telling lies', 'bad'], ['Sleeping on time', 'good'], ['Plucking flowers in a park', 'bad']]
+};
+def('v_fill', { subj: 'moral', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct words.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const ps = pickN(r, MORAL.fill, c.n || 5); return { items: ps.map(p => `${p[0].replace('____', '________')} (${r() < .5 ? p[1] + ' / ' + p[2] : p[2] + ' / ' + p[1]})`), ans: ps.map(p => p[1]) }; } });
+def('v_tf', { subj: 'moral', name: 'True or false', marks: 5, instr: 'Write true or false.', kind: 'tf', detect: /true or false/i,
+  gen(r, c) { const ps = pickN(r, MORAL.tf, c.n || 5); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+def('v_habits', { subj: 'moral', name: 'Good or bad habit', marks: 6, instr: "Write 'good' or 'bad' for each habit.", kind: 'tf', detect: /good habits?|bad habits?/i,
+  gen(r, c) { const ps = pickN(r, MORAL.habits, c.n || 6); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+
+def('v_magic', { subj: 'moral', name: 'Magic words', marks: 4, instr: 'What will you say? Match the situations with the magic words.', kind: 'match', detect: /magic words?/i,
+  gen(r, c) { const ps = pickN(r, [['When someone gives you a gift', 'Thank you'], ['When you hurt someone by mistake', 'Sorry'], ['When you want to ask for something', 'Please'], ['When you meet your teacher in the morning', 'Good morning'], ['When you want to pass through', 'Excuse me'], ['When you go to bed at night', 'Good night']], c.n || 4); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('v_oneword', { subj: 'moral', name: 'Answer in one word', marks: 4, instr: 'Answer in one word.', kind: 'lineAns', detect: /one word/i,
+  gen(r, c) { const ps = pickN(r, [['Who should we respect?', 'elders'], ['Where should we throw litter?', 'dustbin'], ['What should we always speak?', 'truth'], ['What do we say when someone helps us?', 'thank you'], ['How many times should we brush our teeth in a day?', 'two'], ['What should we wash before eating?', 'hands']], c.n || 4); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+// ===== ENGLISH READER (questions from the story / lesson text) =====
+def('el_fill', { subj: 'englit', name: 'Fill in the blanks (from the lesson)', marks: 5, instr: 'Fill in the blanks with words from the lesson.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const N = c.n || 5; const L = lessonFill(r, N); const B = pickN(r, BANK.grammarFill, Math.max(0, N - L.length)).map(x => [`${x[0].replace('____', '________')} (${x[1]} / ${x[2]})`, x[1]]); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+def('el_tf', { subj: 'englit', name: 'True or false (from the lesson)', marks: 5, instr: 'Write true or false.', kind: 'tf', detect: /true or false/i,
+  gen(r, c) { const N = c.n || 5; const L = lessonTF(r, N); return { items: L.map(x => x[0]), ans: L.map(x => x[1]) }; } });
+def('el_who', { subj: 'englit', name: 'Answer the questions (from the lesson)', marks: 4, instr: 'Answer the following questions.', kind: 'lineAns', detect: /answer the (following )?questions?/i,
+  gen(r, c) { const N = c.n || 4; const out = [];
+    shuffle(r, lessonSentences()).forEach(snt => { if (out.length >= N) return; const m = snt.match(/^([A-Z][a-z]+(?: [A-Z][a-z]+)?) (is|was|has|had|can|likes|loves|lives|goes|went|saw|found|wanted|plays|played|helped|ran|said)\b(.*)$/); if (m && !/^(The|A|An|We|They|It|He|She|This|That|There)$/.test(m[1])) out.push([`Who ${m[2]}${m[3].replace(/[.!]$/, '')}?`, m[1]]); });
+    return { items: out.map(x => x[0]), ans: out.map(x => x[1]) }; } });
+def('el_words', { subj: 'englit', name: 'Make sentences', marks: 4, instr: 'Make sentences with these words from the lesson.', kind: 'lineAns', detect: /make sentences?/i,
+  gen(r, c) { const ws = [...new Set(lessonSentences().join(' ').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4 && !QSTOP.has(w) && typeof LEX_SET !== 'undefined' && LEX_SET.has(w)))]; const ch = pickN(r, ws.length >= 4 ? ws : ['happy', 'garden', 'friend', 'water', 'school', 'mother'], c.n || 4); return { items: ch, ans: ch.map(() => 'any correct sentence') }; } });
+
+// ===== HINDI (printed as pictures of the text so the letters join correctly) =====
+const HI = {
+  swar: ['अ', 'आ', 'इ', 'ई', 'उ', 'ऊ', 'ए', 'ऐ', 'ओ', 'औ', 'अं', 'अः'],
+  vyanjan: ['क', 'ख', 'ग', 'घ', 'च', 'छ', 'ज', 'झ', 'ट', 'ठ', 'ड', 'ढ', 'त', 'थ', 'द', 'ध', 'न', 'प', 'फ', 'ब', 'भ', 'म', 'य', 'र', 'ल', 'व', 'स', 'ह'],
+  words: ['कमल', 'नल', 'घर', 'जल', 'फल', 'बस', 'मटर', 'कलम', 'सड़क', 'हल', 'नमक', 'बतख', 'महल', 'शहर', 'कपड़ा'.replace('ा', '') ],
+  vilom: [['दिन', 'रात'], ['ऊपर', 'नीचे'], ['अंदर', 'बाहर'], ['बड़ा', 'छोटा'], ['आगे', 'पीछे'], ['गरम', 'ठंडा'], ['सच', 'झूठ'], ['आना', 'जाना'], ['हँसना', 'रोना'], ['मोटा', 'पतला']],
+  ekanek: [['बकरी', 'बकरियाँ'], ['कुर्सी', 'कुर्सियाँ'], ['कमरा', 'कमरे'], ['केला', 'केले'], ['लड़का', 'लड़के'], ['पत्ता', 'पत्ते'], ['पंखा', 'पंखे'], ['बच्चा', 'बच्चे'], ['घोड़ा', 'घोड़े'], ['तोता', 'तोते']],
+  ginti: ['एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस']
+};
+HI.words = ['कमल', 'नल', 'घर', 'जल', 'फल', 'बस', 'मटर', 'कलम', 'हल', 'नमक', 'बतख', 'महल', 'शहर', 'सरल', 'चमक'];
+function hiGap(r, w) { const ch = Array.from(w); const i = ri(r, 0, ch.length - 1); const a = ch[i]; ch[i] = '___'; return [ch.join(' '), a]; }
+def('h_swar', { subj: 'hindi', name: 'स्वर (missing vowels)', marks: 5, instr: 'छूटे हुए स्वर लिखिए। (Write the missing vowels.)', kind: 'hiRow', detect: /स्वर|swar/i,
+  gen(r, c) { const n = c.n || 5; const idx = pickN(r, HI.swar.map((x, i) => i), n).sort((a, b) => a - b); return { items: [HI.swar.map((x, i) => idx.includes(i) ? '___' : x).join('   ')], ans: [idx.map(i => HI.swar[i]).join(', ')] }; } });
+def('h_vyanjan', { subj: 'hindi', name: 'व्यंजन (missing consonants)', marks: 5, instr: 'छूटे हुए व्यंजन लिखिए। (Write the missing consonants.)', kind: 'hiRow', detect: /व्यंजन|vyanjan/i,
+  gen(r, c) { const st = ri(r, 0, HI.vyanjan.length - 10); const seg = HI.vyanjan.slice(st, st + 10); const idx = pickN(r, seg.map((x, i) => i).slice(1), c.n || 5); return { items: [seg.map((x, i) => idx.includes(i) ? '___' : x).join('   ')], ans: [idx.sort((a, b) => a - b).map(i => seg[i]).join(', ')] }; } });
+def('h_word', { subj: 'hindi', name: 'शब्द पूरे करो (complete the words)', marks: 5, instr: 'छूटा हुआ अक्षर लिखकर शब्द पूरा कीजिए। (Fill in the missing letter.)', kind: 'hiList',
+  gen(r, c) { const ws = pickN(r, HI.words, c.n || 5); const g = ws.map(w => hiGap(r, w)); return { items: g.map(x => x[0]), ans: ws }; } });
+def('h_vilom', { subj: 'hindi', name: 'विलोम शब्द (opposites)', marks: 5, instr: 'विलोम शब्दों का मिलान कीजिए। (Match the opposites.)', kind: 'hiMatch', detect: /विलोम|vilom|opposite/i,
+  gen(r, c) { const ps = pickN(r, HI.vilom, c.n || 5); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('h_ekanek', { subj: 'hindi', name: 'एक–अनेक (one–many)', marks: 5, instr: 'अनेक रूप लिखिए। (Write the plural.)', kind: 'hiList', detect: /एक.?अनेक|ek.?anek/i,
+  gen(r, c) { const ps = pickN(r, HI.ekanek, c.n || 5); return { items: ps.map(p => `${p[0]}  –  __________`), ans: ps.map(p => p[1]) }; } });
+def('h_ginti', { subj: 'hindi', name: 'गिनती (numbers in words)', marks: 5, instr: 'अंकों को शब्दों में लिखिए। (Write the numbers in words.)', kind: 'hiList', detect: /गिनती|ginti/i,
+  gen(r, c) { const ns = pickN(r, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], c.n || 5); return { items: ns.map(n => `${n}  –  __________`), ans: ns.map(n => HI.ginti[n - 1]) }; } });
+
+
+/* ---------- EVS lessons (used when no photos are given) ---------- */
+const EVS_T = {
+  body: { name: 'My Body', fill: [['We see with our ____.', 'eyes', 'ears'], ['We hear with our ____.', 'ears', 'eyes'], ['We smell with our ____.', 'nose', 'hands'], ['We taste with our ____.', 'tongue', 'nose'], ['We have ____ fingers on each hand.', 'five', 'ten']], tf: [['We have two eyes.', 'True'], ['We walk with our hands.', 'False'], ['We should cut our nails regularly.', 'True'], ['We feel with our skin.', 'True']], match: [['eyes', 'see'], ['ears', 'hear'], ['nose', 'smell'], ['tongue', 'taste'], ['skin', 'touch'], ['legs', 'walk']], cats: [['Body parts that come in twos', ['eyes', 'ears', 'hands', 'legs']], ['Sense organs', ['eyes', 'ears', 'nose', 'tongue', 'skin']]], one: [['How many eyes do we have?', 'two'], ['Which part helps us to smell?', 'nose']], words: ['hands', 'teeth', 'ears', 'nose', 'legs'] },
+  family: { name: 'My Family', fill: [["My father's brother is my ____.", 'uncle', 'cousin'], ["My mother's mother is my ____.", 'grandmother', 'aunt'], ['A small family has ____ members.', 'few', 'many'], ['Living in a family makes us feel ____.', 'safe', 'sad']], tf: [['Living in a family makes us feel safe.', 'True'], ['We should help our family members.', 'True'], ['A joint family has only two people.', 'False']], match: [["father's brother", 'uncle'], ["father's sister", 'aunt'], ["mother's mother", 'grandmother'], ["father's father", 'grandfather']], cats: [['Members of a family', ['father', 'mother', 'brother', 'sister']]], one: [['Who is your father\'s brother?', 'uncle']], words: ['family', 'mother', 'father', 'sister', 'brother'] },
+  food: { name: 'Food We Eat', fill: [['We get milk from the ____.', 'cow', 'hen'], ['We get eggs from the ____.', 'hen', 'cow'], ['We should eat ____ food.', 'healthy', 'stale'], ['We eat breakfast in the ____.', 'morning', 'night'], ['Honey is made by ____.', 'bees', 'ants']], tf: [['We should wash fruits before eating.', 'True'], ['We should eat junk food every day.', 'False'], ['We eat breakfast in the morning.', 'True']], match: [['milk', 'cow'], ['eggs', 'hen'], ['honey', 'bees'], ['wheat', 'plants'], ['raw food', 'fruits and salad']], cats: [['Fruits', ['mango', 'apple', 'banana', 'grapes']], ['Vegetables', ['potato', 'carrot', 'tomato', 'onion']], ['Food from animals', ['milk', 'eggs', 'honey', 'curd']]], one: [['Which animal gives us milk?', 'cow'], ['Who makes honey?', 'bees']], words: ['mango', 'apple', 'carrot', 'bread', 'milk'] },
+  water: { name: 'Water', fill: [['We need water for ____.', 'drinking', 'flying'], ['Rain comes from ____.', 'clouds', 'trees'], ['We should not ____ water.', 'waste', 'drink'], ['The ocean is a ____ source of water.', 'natural', 'man-made']], tf: [['The ocean is a man-made source of water.', 'False'], ['We should close the tap after use.', 'True'], ['Plants do not need water.', 'False']], match: [['rain', 'clouds'], ['well', 'man-made source'], ['river', 'natural source'], ['tap', 'gives water at home']], cats: [['Sources of water', ['river', 'well', 'rain', 'pond']], ['Uses of water', ['drinking', 'cooking', 'bathing', 'washing']]], one: [['Where does rain come from?', 'clouds'], ['Where do fish live?', 'water']], words: ['water', 'river', 'rain', 'cloud', 'pond'] },
+  plants: { name: 'Plants', fill: [['Plants make food in the ____.', 'leaves', 'roots'], ['The ____ holds the plant in the soil.', 'root', 'flower'], ['We get ____ from trees.', 'fruits', 'milk'], ['Plants need sunlight, air and ____.', 'water', 'milk']], tf: [['Plants need water to grow.', 'True'], ['We should pluck flowers in the park.', 'False'], ['Carrot is a root we eat.', 'True']], match: [['carrot', 'root'], ['spinach', 'leaves'], ['potato', 'stem'], ['cauliflower', 'flower'], ['mango', 'fruit']], cats: [['Roots we eat', ['carrot', 'radish', 'beetroot', 'turnip']], ['Leaves we eat', ['spinach', 'lettuce', 'mint', 'cabbage']], ['Fruits', ['mango', 'apple', 'banana', 'guava']]], one: [['Which part of a plant is under the soil?', 'root'], ['Which part of a plant makes food?', 'leaf']], words: ['plant', 'leaf', 'root', 'flower', 'seed'] },
+  animals: { name: 'Animals', fill: [['A cow gives us ____.', 'milk', 'wool'], ['A sheep gives us ____.', 'wool', 'milk'], ['A lion lives in a ____.', 'den', 'nest'], ['A ____ is a pet animal.', 'dog', 'tiger']], tf: [['A tiger is a pet animal.', 'False'], ['Birds lay eggs.', 'True'], ['A fish lives in water.', 'True']], match: [['lion', 'den'], ['bird', 'nest'], ['dog', 'kennel'], ['horse', 'stable'], ['bee', 'hive']], cats: [['Pet animals', ['dog', 'cat', 'parrot', 'rabbit']], ['Wild animals', ['lion', 'tiger', 'bear', 'fox']], ['Farm animals', ['cow', 'goat', 'sheep', 'hen']]], one: [['Which animal gives us wool?', 'sheep'], ['Where does a bird live?', 'nest']], words: ['tiger', 'rabbit', 'parrot', 'horse', 'sheep'] },
+  house: { name: 'My House', fill: [['We cook food in the ____.', 'kitchen', 'bedroom'], ['We sleep in the ____.', 'bedroom', 'kitchen'], ['Houses in hilly areas have ____ roofs.', 'sloping', 'flat'], ['A house keeps us ____.', 'safe', 'wet']], tf: [['A house protects us from rain and sun.', 'True'], ['We cook in the bathroom.', 'False'], ['We should keep our house clean.', 'True']], match: [['kitchen', 'cooking'], ['bedroom', 'sleeping'], ['bathroom', 'bathing'], ['living room', 'meeting guests']], cats: [['Rooms in a house', ['kitchen', 'bedroom', 'bathroom', 'living room']], ['Things used for bathing', ['soap', 'bucket', 'towel', 'mug']]], one: [['Where do we cook food?', 'kitchen']], words: ['house', 'kitchen', 'roof', 'window', 'door'] },
+  clothes: { name: 'Clothes We Wear', fill: [['We wear ____ clothes in winter.', 'woollen', 'cotton'], ['We wear ____ clothes in summer.', 'cotton', 'woollen'], ['We use an ____ on a rainy day.', 'umbrella', 'sweater'], ['Every school has its own ____.', 'uniform', 'dress code']], tf: [['We wear woollen clothes in summer.', 'False'], ['A raincoat keeps us dry.', 'True'], ['Every school has different uniform.', 'True']], match: [['winter', 'sweater'], ['summer', 'cotton clothes'], ['rainy day', 'raincoat'], ['school', 'uniform']], cats: [['Clothes worn by both men and women', ['shirt', 'jeans', 'sweater', 'raincoat']], ['Winter clothes', ['sweater', 'jacket', 'cap', 'shawl']]], one: [['What do we use on a rainy day?', 'umbrella']], words: ['shirt', 'sweater', 'jacket', 'cap', 'socks'] },
+  festivals: { name: 'Festivals', fill: [['Diwali is the festival of ____.', 'lights', 'colours'], ['Holi is the festival of ____.', 'colours', 'lights'], ['We make ____ at Holi.', 'gujiya', 'cake'], ['Christmas is celebrated in ____.', 'December', 'June']], tf: [['We burst crackers at Diwali.', 'True'], ['Eid is celebrated in December only.', 'False']], match: [['Diwali', 'lights'], ['Holi', 'colours'], ['Christmas', 'Santa Claus'], ['Eid', 'sewaiyan'], ['Gujiya', 'a sweet made at Holi']], cats: [['Festivals', ['Diwali', 'Holi', 'Eid', 'Christmas']]], one: [['Which is the festival of lights?', 'Diwali']], words: ['festival', 'diya', 'sweets', 'colours', 'lights'] },
+  safety: { name: 'Good Habits & Safety', fill: [['Brush your ____ twice a day.', 'teeth', 'hair'], ['We should cross the road at the ____ crossing.', 'zebra', 'tiger'], ['We should throw litter in the ____.', 'dustbin', 'road'], ['We need ____ to breathe.', 'oxygen', 'smoke']], tf: [['We should throw wrappers and fruit peels in the dustbin.', 'True'], ['We should play on the road.', 'False'], ['We should wash our hands before eating.', 'True']], match: [['red light', 'stop'], ['green light', 'go'], ['yellow light', 'get ready'], ['dustbin', 'litter']], cats: [['Good habits', ['brushing teeth', 'bathing daily', 'washing hands', 'sleeping on time']]], one: [['Where should we throw litter?', 'dustbin']], words: ['clean', 'teeth', 'soap', 'towel', 'water'] }
+};
+function evsPool(key) {
+  const sel = (QP.cfg.evsTopics && QP.cfg.evsTopics.length) ? QP.cfg.evsTopics : Object.keys(EVS_T);
+  return sel.flatMap(t => (EVS_T[t] && EVS_T[t][key]) || []);
+}
+/* ---------- lessons / topics to choose from, per subject ---------- */
+const TOPICS_QP = {
+  maths: [['Numbers & place value (tens and ones)', ['m_fill', 'm_abacus', 'm_beforeafter']], ['Number names', ['m_names']], ['Comparing & ordering numbers', ['m_compare', 'm_order', 'm_tick', 'm_circle']], ['Addition', ['m_answers', 'm_columns', 'm_numline', 'm_counting']], ['Subtraction', ['m_dots', 'm_columns', 'm_answers']], ['Word problems', ['m_word']], ['Measurement – length', ['m_length']], ['Measurement – weight (heavy / light)', ['m_heavy', 'm_balance']], ['Measurement – capacity', ['m_capacity']], ['Shapes & patterns', ['m_pattern', 'm_roll']], ['More, less & equal', ['m_mle']]],
+  english: [['Nouns (naming words)', ['g_fill', 'g_common', 'g_cp']], ['Gender (male / female)', ['g_gender']], ['Singular & plural', ['g_plural', 'g_onemany']], ['Pronouns', ['g_pronoun']], ['Adjectives (describing words)', ['g_adj']], ['Alphabetical order', ['g_alpha']], ['Vowels & a / an', ['g_vowel', 'g_article']], ['Rhyming words', ['g_rhyme']], ['Opposites', ['g_opposite']]],
+  englit: [['Poem & rhyming words', ['g_rhyme']], ['Opposites', ['g_opposite']], ['One & many, a / an', ['g_onemany', 'g_article']], ['Word order (ABC order)', ['g_alpha']], ['Questions from the lesson (upload lesson photos)', ['el_fill', 'el_tf', 'el_who', 'el_words']]],
+  evs: Object.entries(EVS_T).map(([k, v]) => [v.name, ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword'], k]),
+  gk: [['Our India (national symbols)', ['gk_national']], ['Animals – young ones, sounds, homes', ['gk_young', 'gk_sounds', 'gk_homes']], ['Our helpers', ['gk_helpers']], ['Transport', ['gk_transport']], ['Odd one out', ['gk_odd']], ['General awareness (days, months, senses)', ['gk_fill', 'gk_tf']]],
+  computer: [['Computer – a machine', ['c_fill', 'c_tf']], ['Parts of a computer', ['c_parts', 'c_name']], ['Uses of a computer', ['c_uses']]],
+  moral: [['Good manners & magic words', ['v_fill', 'v_magic']], ['Good habits', ['v_habits', 'v_oneword']], ['Right or wrong', ['v_tf']]],
+  hindi: [['स्वर (vowels)', ['h_swar']], ['व्यंजन (consonants)', ['h_vyanjan']], ['शब्द (two/three-letter words)', ['h_word']], ['विलोम शब्द (opposites)', ['h_vilom']], ['एक–अनेक (one–many)', ['h_ekanek']], ['गिनती (numbers 1–10)', ['h_ginti']]]
+};
 
 /* ---------- helpers using the uploaded lesson ---------- */
 function goodSent(s) {
@@ -2196,21 +2339,38 @@ const TOPIC_OF = {
 const SUBJ_ORDER = {
   maths: ['m_fill', 'm_names', 'm_heavy', 'm_compare', 'm_order', 'm_capacity', 'm_length', 'm_answers', 'm_balance', 'm_tick', 'm_abacus', 'm_columns', 'm_word', 'm_numline', 'm_dots', 'm_circle', 'm_pattern', 'm_beforeafter', 'm_counting', 'm_mle', 'm_roll', 'm_orderdesc'],
   english: ['g_fill', 'g_common', 'g_gender', 'g_alpha', 'g_rhyme', 'g_cp', 'g_plural', 'g_pronoun', 'g_adj', 'g_vowel', 'g_article', 'g_opposite', 'g_onemany'],
-  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword']
+  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword'],
+  gk: ['gk_fill', 'gk_national', 'gk_young', 'gk_sounds', 'gk_homes', 'gk_helpers', 'gk_odd', 'gk_transport', 'gk_tf'],
+  computer: ['c_fill', 'c_parts', 'c_name', 'c_tf', 'c_uses'],
+  moral: ['v_fill', 'v_magic', 'v_tf', 'v_habits', 'v_oneword'],
+  englit: ['el_fill', 'el_tf', 'el_who', 'el_words', 'g_opposite', 'g_rhyme'],
+  hindi: ['h_swar', 'h_vyanjan', 'h_word', 'h_vilom', 'h_ekanek', 'h_ginti']
 };
 const SUBJ_DEFAULT = {   // the sample paper's set (Maths) and sensible sets for the others
   maths: ['m_fill', 'm_names', 'm_heavy', 'm_compare', 'm_order', 'm_capacity', 'm_length', 'm_answers', 'm_balance', 'm_tick', 'm_abacus', 'm_columns', 'm_word'],
   english: ['g_fill', 'g_common', 'g_gender', 'g_alpha', 'g_rhyme', 'g_cp', 'g_plural', 'g_pronoun', 'g_adj', 'g_vowel'],
-  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword']
+  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword'],
+  gk: ['gk_fill', 'gk_national', 'gk_young', 'gk_sounds', 'gk_homes', 'gk_helpers', 'gk_odd', 'gk_transport'],
+  computer: ['c_fill', 'c_parts', 'c_name', 'c_tf', 'c_uses'],
+  moral: ['v_fill', 'v_magic', 'v_tf', 'v_habits', 'v_oneword'],
+  englit: ['el_fill', 'el_tf', 'el_who', 'el_words', 'g_opposite', 'g_rhyme', 'g_onemany', 'g_article', 'g_alpha'],
+  hindi: ['h_swar', 'h_vyanjan', 'h_word', 'h_vilom', 'h_ekanek', 'h_ginti']
 };
-const SUBJ_NAME = { maths: 'Maths', english: 'English Grammar', evs: 'EVS' };
+const SUBJ_NAME = { maths: 'Maths', english: 'English Grammar', evs: 'EVS', gk: 'G.K.', computer: 'Computer', moral: 'Value Education', englit: 'English', hindi: 'Hindi' };
 function detectSubject(t) {
   const l = t.toLowerCase();
   const sub = l.match(/sub\s*[:\-;.]*\s*[:\-]?\s*(maths?|mathematics|grammar|english|evs|e\.v\.s|science)/);
-  if (sub) return /math/.test(sub[1]) ? 'maths' : /gram|eng/.test(sub[1]) ? 'english' : 'evs';
+  if (sub) return /math/.test(sub[1]) ? 'maths' : /gram/.test(sub[1]) ? 'english' : /eng/.test(sub[1]) ? 'englit' : 'evs';
+  const sub2 = l.match(/sub\s*[:\-;.]*\s*[:\-]?\s*(g\.?\s*k|general knowledge|computers?|hindi|value|moral|english)/);
+  if (sub2) return /g\.?\s*k|general/.test(sub2[1]) ? 'gk' : /comp/.test(sub2[1]) ? 'computer' : /hindi/.test(sub2[1]) ? 'hindi' : /value|moral/.test(sub2[1]) ? 'moral' : 'englit';
+  if ((t.match(/[\u0900-\u097F]/g) || []).length > 30) return 'hindi';
   const sc = { maths: (l.match(/\b(add|subtract|tens|ones|number|numbers|abacus|columns|digits?|count)\b/g) || []).length + (l.match(/\d+\s*[+\-=]\s*\d+/g) || []).length * 2,
     english: (l.match(/\b(noun|nouns|verb|pronoun|adjective|vowel|rhyming|alphabetical|plural|singular|sentence)\b/g) || []).length * 2,
-    evs: (l.match(/\b(plant|plants|animal|animals|water|family|food|house|body|clothes|air|leaves|roots|festival|school)\b/g) || []).length };
+    evs: (l.match(/\b(plant|plants|animal|animals|water|family|food|house|body|clothes|air|leaves|roots|festival|school)\b/g) || []).length,
+    gk: (l.match(/\b(national|capital|young ones?|odd one|transport|helpers?|festival|flag|india)\b/g) || []).length * 1.5,
+    computer: (l.match(/\b(computer|computers|monitor|keyboard|mouse|cpu|printer|speaker|click|typing)\b/g) || []).length * 2,
+    moral: (l.match(/\b(good habits?|manners|respect|honest|kindness|thank you|sorry|please|share|obey)\b/g) || []).length * 1.5,
+    englit: (l.match(/[“"][^”"]{3,}[”"]|\b(said|story|once upon|asked|replied)\b/g) || []).length * 1.5 };
   return Object.entries(sc).sort((a, b) => b[1] - a[1])[0][0];
 }
 function isQuestionPaper(t) { return ((t.match(/question\s*[-–—:]?\s*[a-m]\b|roll\s*no|marks\s*[:;]|semester|assessment|time\s*:?\s*\d\s*hrs?/gi) || []).length) >= 3; }
@@ -2246,10 +2406,25 @@ function regen(q, keepSeed) {
   q.items = g.items; q.ans = g.ans || null; q.pre = !!g.pre;
   if (q.type === 'm_circle') q.instr = `Circle the numbers which are smaller than ${q.items[0].split('|')[0].trim()}.`;
 }
+function buildFromTopics(subj, target) {
+  const ids = [...new Set(QP.chosenTypes)].filter(id => T[id]);
+  const order = (SUBJ_ORDER[subj] || []).filter(id => ids.includes(id)).concat(ids.filter(id => !(SUBJ_ORDER[subj] || []).includes(id)));
+  let qs = order.map(id => newQ(id)).filter(q => q.items && q.items.length); qs.forEach(q => q.on = true);
+  QP.found = new Set();
+  // too few questions for the total? add related questions of the same subject
+  const extra = [...(SUBJ_DEFAULT[subj] || []), ...(SUBJ_ORDER[subj] || [])].filter((id, i, a) => a.indexOf(id) === i && !qs.some(q => q.type === id));
+  while (qs.length * 7 < target && extra.length) { const q = newQ(extra.shift()); if (q.items && q.items.length) { q.on = true; qs.push(q); } }
+  let total = qs.reduce((a, q) => a + q.marks, 0);
+  while (total > target && qs.some(q => q.marks > 1)) { const q = qs.reduce((a, b) => b.marks > a.marks ? b : a); q.marks--; total--; }
+  let k = 0; while (total < target && k < 300) { const q = qs[k % qs.length]; if (q.marks < 10) { q.marks++; total++; } k++; }
+  qs.forEach(q => fitItems(q));
+  QP.qs = qs;
+}
 function fitItems(q) { if (!PER_ITEM.has(q.type) && !PER_TWO.has(q.type)) return; QP.cfg.n = Math.max(1, Math.min(10, PER_TWO.has(q.type) ? Math.ceil(q.marks / 2) : q.marks)); regen(q, true); QP.cfg.n = 0; }
 function answersOf(q) { const t = T[q.type]; return t.answer ? t.answer(q.items) : (q.ans || []); }
 function buildPaper() {
   const subj = QP.subject, target = +$('#qp_marks').value || 40;
+  if (QP.chosenTypes && QP.chosenTypes.length) return buildFromTopics(subj, target);
   const found = detectTypes(QP.text, subj);
   const base = SUBJ_DEFAULT[subj].slice();
   found.forEach(id => { if (!base.includes(id)) base.push(id); });
@@ -2317,6 +2492,7 @@ function updTotal() {
 const OR = [214, 110, 30];   // orange boxes like the sample
 async function makePDF(withKey) {
   await loadScript2(window.LIB.jspdf);
+  try { await document.fonts.load('40px "Noto Sans Devanagari"'); await document.fonts.load('bold 40px "Noto Sans Devanagari"'); } catch (e) {}
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const PW = 210, PH = 297, ML = 16, MR = 16, CW = PW - ML - MR;
@@ -2325,9 +2501,20 @@ async function makePDF(withKey) {
   const newPage = () => { footer(); doc.addPage(); page++; y = 16; };
   const need = h => { if (y + h > PH - 16) newPage(); };
   const box = (x, yy, w, h) => { doc.setDrawColor(...OR); doc.setLineWidth(0.4); doc.rect(x, yy, w, h); doc.setDrawColor(0); };
-  const txt = (s, x, yy, o = {}) => { doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || 10.5); doc.text(fix(s), x, yy, o.align ? { align: o.align, maxWidth: o.maxWidth } : (o.maxWidth ? { maxWidth: o.maxWidth } : undefined)); };
+  const HIRE = /[\u0900-\u097F]/;
+  const hiImg = (s, x, yy, o = {}) => {   // Hindi: draw the line with the browser (letters join correctly) and place it as a picture
+    const pt = o.size || 10.5, px = pt * 6, c = document.createElement('canvas'), g = c.getContext('2d');
+    const font = `${o.bold ? 'bold ' : ''}${px}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", sans-serif`;
+    g.font = font; const w = Math.ceil(g.measureText(s).width) + 8; c.width = w; c.height = Math.ceil(px * 1.55);
+    g.font = font; g.fillStyle = '#000'; g.textBaseline = 'alphabetic'; g.fillText(s, 4, Math.ceil(px * 1.12));
+    const mmH = pt * 0.3528 * 1.55, mmW = mmH * c.width / c.height;
+    let x0 = x; if (o.align === 'center') x0 = x - mmW / 2; else if (o.align === 'right') x0 = x - mmW;
+    doc.addImage(c.toDataURL('image/png'), 'PNG', x0, yy - pt * 0.3528 * 1.12, mmW, mmH);
+    return mmW;
+  };
+  const txt = (s, x, yy, o = {}) => { if (HIRE.test(String(s))) return hiImg(String(s), x, yy, o); doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || 10.5); doc.text(fix(s), x, yy, o.align ? { align: o.align, maxWidth: o.maxWidth } : (o.maxWidth ? { maxWidth: o.maxWidth } : undefined)); };
   const fix = s => String(s).replace(/[−]/g, '-').replace(/✓/g, 'v').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
-  const wrap = (s, w, size = 10.5) => { doc.setFontSize(size); return doc.splitTextToSize(fix(s), w); };
+  const wrap = (s, w, size = 10.5) => { if (/[\u0900-\u097F]/.test(s)) { const parts = String(s).split(/(?<=\))\s+(?=\()/); return parts.length > 1 ? parts : [String(s)]; } doc.setFontSize(size); return doc.splitTextToSize(fix(s), w); };
   const c = QP.cfg;
   // header
   txt(c.school || 'SCHOOL NAME', PW / 2, y + 2, { bold: true, size: 15, align: 'center' }); y += 8;
@@ -2357,7 +2544,7 @@ async function makePDF(withKey) {
       const a = answersOf(q).map((x, i) => `${i + 1}) ${x}`).join('   ');
       const lines = wrap(`${LET[K++]}: ${a}`, CW, 10);
       need(lines.length * 5 + 3);
-      lines.forEach((l, i) => { if (i === 0) { const [h, ...rest] = l.split(':'); txt(h + ':', ML, y, { bold: true, size: 10 }); txt(rest.join(':'), ML + doc.getTextWidth(h + ': ') , y, { size: 10 }); } else txt(l, ML, y, { size: 10 }); y += 5; });
+      lines.forEach((l, i) => { if (i === 0) { const [h, ...rest] = l.split(':'); txt(h + ':', ML, y, { bold: true, size: 10 }); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); txt(rest.join(':'), ML + doc.getTextWidth(h + ': '), y, { size: 10 }); } else txt(l, ML, y, { size: 10 }); y += 5; });
       y += 2;
     }
   }
@@ -2395,6 +2582,9 @@ async function makePDF(withKey) {
     else if (k === 'table2') { const rows = it.length, rh = 8.5, x0 = ML + 10, w1 = 18, w2 = (CW - 20 - w1) / 2; need(rh * (rows + 1) + 2); doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(x0, y, w1 + w2 * 2, rh * (rows + 1)); txt('Sr. No.', x0 + 2, y + 5.5, { bold: true, size: 9.5 }); txt('Singular', x0 + w1 + 4, y + 5.5, { bold: true }); txt('Plural', x0 + w1 + w2 + 4, y + 5.5, { bold: true }); for (let j = 0; j <= rows; j++) doc.line(x0, y + rh * j, x0 + w1 + 2 * w2, y + rh * j); doc.line(x0 + w1, y, x0 + w1, y + rh * (rows + 1)); doc.line(x0 + w1 + w2, y, x0 + w1 + w2, y + rh * (rows + 1)); it.forEach((s, j) => { const [a, b] = s.split('|').map(x => x.trim()); txt(String(j + 1), x0 + 6, y + rh * (j + 1) + 5.5); if (a !== '?') txt(a, x0 + w1 + 4, y + rh * (j + 1) + 5.5); if (b !== '?') txt(b, x0 + w1 + w2 + 4, y + rh * (j + 1) + 5.5); }); y += rh * (rows + 1) + 2; }
     else if (k === 'poem') { need(it.length * 5.5 + 16); it.forEach(l => { txt(l, PW / 2, y, { align: 'center', size: 11 }); y += 5.5; }); y += 3; txt('Write the rhyming words:  1) __________ – __________     2) __________ – __________', ML + 2, y); y += 6; }
     else if (k === 'dotGroups') { it.forEach((s, i) => { need(16); const [a, b] = s.split('|').map(x => +x); const dots = (n, x0) => { for (let d = 0; d < n; d++) { doc.setFillColor(60); doc.circle(x0 + (d % 5) * 6, y + 2 + Math.floor(d / 5) * 6, 1.9, 'F'); } }; txt(`${i + 1})`, ML + 2, y + 4); dots(a, ML + 14); txt('and', ML + 50, y + 4); dots(b, ML + 62); box(ML + 100, y, 10, 8); y += 15; }); }
+    else if (k === 'hiRow') { it.forEach(s => { need(12); txt(s, PW / 2, y + 4, { size: 15, align: 'center' }); y += 12; }); }
+    else if (k === 'hiList') { it.forEach((s, i) => { if (i % 2 === 0) need(11); const x0 = ML + 6 + (i % 2) * (CW / 2); txt(`${i + 1})`, x0, y + 3); txt(s, x0 + 8, y + 3, { size: 13 }); if (i % 2 === 1 || i === it.length - 1) y += 11; }); }
+    else if (k === 'hiMatch') { const left = it.map(s => s.split('|')[0].trim()), right = shuffle(rng(q.seed + 3), it.map(s => s.split('|')[1].trim())); need(left.length * 10 + 4); left.forEach((l, j) => { txt(`${j + 1})`, ML + 10, y + 3); txt(l, ML + 18, y + 3, { size: 13 }); doc.setFillColor(0); doc.circle(ML + 75, y + 1.5, 0.9, 'F'); doc.circle(ML + 100, y + 1.5, 0.9, 'F'); txt(`${'abcdefgh'[j]})`, ML + 104, y + 3); txt(right[j], ML + 111, y + 3, { size: 13 }); y += 10; }); }
     else { it.forEach((s, i) => { txt(`${i + 1}) ${s}`, ML + 2, y); y += 6; }); }
   }
   function drawCols(items, op) {
@@ -2466,12 +2656,13 @@ function readCfg() {
   QP.cfg = {
     school: $('#qp_school').value.trim(), exam: $('#qp_exam').value.trim(), cls: $('#qp_class').value.trim(), time: $('#qp_time').value.trim(),
     marks: $('#qp_marks').value.trim(), date: $('#qp_date').value.trim() || '___/___/20__', subjectName: $('#qp_subj').selectedOptions[0].text.replace(/^Auto.*\((.*)\)$/, '$1'),
-    max: +$('#qp_max').value || 100
+    max: +$('#qp_max').value || 100, evsTopics: QP.evsTopicsPick || []
   };
   QP.cfg.subjectName = SUBJ_NAME[QP.subject] || QP.cfg.subjectName;
 }
 async function qpRun(files) {
   const st = $('#qp_status'); $('#qp_prog').hidden = false;
+  if (files && files.length) { QP.chosenTypes = null; QP.forceSubject = null; QP.evsTopicsPick = []; }
   try {
     QP.text = ''; QP.lesson = null;
     if (files && files.length) {
@@ -2495,7 +2686,7 @@ async function qpRun(files) {
     }
     // subject + header
     const sel = $('#qp_subj').value;
-    QP.subject = sel === 'auto' ? (QP.text ? detectSubject(QP.text) : 'maths') : sel;
+    QP.subject = QP.forceSubject || (sel === 'auto' ? (QP.text ? detectSubject(QP.text) : 'maths') : sel);
     if (sel === 'auto') $('#qp_subj').options[0].text = `Auto-detect (${SUBJ_NAME[QP.subject]})`;
     const h = detectHeader(QP.text);
     if (h.school && !$('#qp_school').dataset.edited) $('#qp_school').value = h.school.toUpperCase();
@@ -2505,7 +2696,7 @@ async function qpRun(files) {
     const f = [...(QP.found || [])].map(id => T[id].name);
     st.textContent = files && files.length ? (QP.kind === 'paper'
       ? `Done. These look like old question papers (${SUBJ_NAME[QP.subject]}). Kinds of questions found: ${f.length ? f.join(', ') : 'none clearly readable'}. The new paper follows your sample's format; the extra kinds are listed below, unticked, to add if you want.`
-      : `Done. These look like textbook pages (${SUBJ_NAME[QP.subject]}). Topics found: ${f.length ? f.join(', ') : 'none clearly readable'}. Questions on these topics come first; the rest follow your sample paper. Untick, add or change anything below.`) : `Paper ready (${SUBJ_NAME[QP.subject]}).`;
+      : `Done. These look like textbook pages (${SUBJ_NAME[QP.subject]}). Topics found: ${f.length ? f.join(', ') : 'none clearly readable'}. Questions on these topics come first; the rest follow your sample paper. Untick, add or change anything below.`) : `Paper ready: ${SUBJ_NAME[QP.subject]}${QP.lessonNames ? ' – ' + QP.lessonNames.join(', ') : ''}.`;
     $('#qp_bar').style.width = '100%';
   } catch (e) { console.error(e); st.innerHTML = '<span class="err">Something went wrong: ' + esc(e.message || e) + '</span>'; }
 }
@@ -2526,7 +2717,23 @@ setTimeout(() => {
   if (!$('#qp_upload')) return;
   $('#qp_upload').onclick = () => $('#qp_file').click();
   $('#qp_file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) qpRun(f); };
-  $('#qp_blank').onclick = () => qpRun([]);
+  const renderTopics = () => {
+    const subj = $('#qp_csubj').value, box = $('#qp_topics');
+    box.innerHTML = (TOPICS_QP[subj] || []).map((t, i) => `<label class="chk tpk"><input type="checkbox" data-i="${i}" ${subj === 'englit' && i === 2 ? '' : 'checked'}> ${esc(t[0])}</label>`).join('');
+  };
+  $('#qp_blank').onclick = () => { $('#qp_choose').hidden = false; renderTopics(); $('#qp_choose').scrollIntoView({ behavior: 'smooth' }); };
+  $('#qp_csubj').onchange = renderTopics;
+  $('#qp_tall').onclick = () => document.querySelectorAll('#qp_topics input').forEach(x => x.checked = true);
+  $('#qp_tnone').onclick = () => document.querySelectorAll('#qp_topics input').forEach(x => x.checked = false);
+  $('#qp_make').onclick = () => {
+    const subj = $('#qp_csubj').value, list = TOPICS_QP[subj] || [];
+    const picked = [...document.querySelectorAll('#qp_topics input:checked')].map(x => list[+x.dataset.i]);
+    if (!picked.length) { alert('Please tick at least one lesson.'); return; }
+    QP.chosenTypes = picked.flatMap(t => t[1]);
+    QP.evsTopicsPick = subj === 'evs' ? picked.map(t => t[2]) : [];
+    $('#qp_subj').value = subj; QP.forceSubject = subj; QP.lessonNames = picked.map(t => t[0]);
+    qpRun([]);
+  };
   ['#qp_school', '#qp_max'].forEach(id => $(id).addEventListener('input', e => e.target.dataset.edited = '1'));
   $('#qp_subj').onchange = () => { if (QP.qs.length || QP.text) { const v = $('#qp_subj').value; QP.subject = v === 'auto' ? detectSubject(QP.text || '') : v; readCfg(); buildPaper(); renderEditor(); } };
   $('#qp_marks').onchange = updTotal;
