@@ -89,17 +89,17 @@
       <summary>Options (optional, everything is automatic)</summary>
       <div class="grid">
         <div><label>PPT format</label>
-          <select id="o_theme"><option value="circuit">Blue circuit (like “Spotty and Bamby”)</option><option value="teal">Teal with red tab (like “Brave Little Ben”)</option></select></div>
+          <select id="o_theme"><option value="kids" selected>Kids fun (bright, cartoon pictures)</option><option value="circuit">Blue circuit (like “Spotty and Bamby”)</option><option value="teal">Teal with red tab (like “Brave Little Ben”)</option></select></div>
         <div><label>Lesson number (L.No)</label><input type="text" id="o_lno" placeholder="auto"></div>
         <div><label>Lesson title</label><input type="text" id="o_title" placeholder="auto-detected from the first page"></div>
         <div><label>Pictures from</label>
           <select id="o_src"><option value="auto">Internet first, then my book pages</option><option value="book">My book pages first, then internet</option><option value="web">Internet only</option><option value="pages">My book pages only</option></select></div>
         <div><label>Picture style</label>
-          <select id="o_style"><option value="cartoon">Cartoon / illustration (kids)</option><option value="photo">Real photos</option></select></div>
+          <select id="o_style"><option value="mix" selected>Mixed: real photos of things + fun pictures for ideas</option><option value="cartoon">Mostly cartoons / illustrations</option><option value="photo">Real photos only</option></select></div>
         <div><label>OCR accuracy</label>
           <select id="o_acc"><option value="best">Best (two reading passes, slower)</option><option value="fast">Fast (one pass)</option></select></div>
         <div><label>Sentences per slide</label>
-          <select id="o_per"><option value="2">2 (big text)</option><option value="3" selected>3</option><option value="4">4</option></select></div>
+          <select id="o_per"><option value="2" selected>2 (big text, best for kids)</option><option value="3">3</option><option value="4">4</option></select></div>
         <div>
           <label class="chk"><input type="checkbox" id="o_ex" checked> Add exercise / activity pages as photo slides</label>
           <label class="chk"><input type="checkbox" id="o_recap" checked> Add a “Let’s Revise” slide</label>
@@ -736,6 +736,10 @@ async function rebuild(fresh) {
   if (fresh && !o.title && an.title) $('#o_title').placeholder = 'auto: ' + an.title;
   if (fresh && !o.lessonNo && an.lessonNo) $('#o_lno').placeholder = 'auto: ' + an.lessonNo;
   S.slides = LessonEngine.planSlides(an, { title: o.title || an.title || 'My Lesson', lessonNo: o.lessonNo, maxSentences: o.per, maxWords: o.per * 16, recap: o.recap, exercises: o.exercises });
+  if (S.slides.length > 1) {
+    const tt = (o.title || an.title || 'this lesson').replace(/^L\.No\s*\d+\s*/i, '');
+    S.slides.push({ type: 'end', heading: 'Well done! ⭐', sentences: ['Now you know about ' + tt + '.'], images: [{ q: 'happy children celebrating cartoon', fun: true }] });
+  }
   // fallback: nothing readable → page photos
   if (S.slides.length <= 1) S.pagesView.forEach((p, i) => S.slides.push({ type: 'photo', heading: 'Page ' + (i + 1), crop: { page: i, x0: 0, y0: 0, x1: p.w, y1: p.h } }));
   renderStrip();
@@ -796,8 +800,9 @@ function captionCrop(seg) {
 /* ================= image slots ================= */
 function attachSlots() {
   for (const s of S.slides) {
-    if (s.type === 'title') s.slots = s.images.map(i => newSlot(i.q, null));
-    else if (s.type === 'text') s.slots = s.images.map(i => newSlot(i.q, null));
+    if (s.type === 'title') s.slots = s.images.map((i, j) => Object.assign(newSlot(i.q, null), { fun: j === 0, exact: j === 1 }));
+    else if (s.type === 'text') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
+    else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
     else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true }));
     else if (s.type === 'photo') {
       const pg = pageImgFor(s.crop.page);
@@ -819,26 +824,36 @@ async function srcCommons(q) {
   const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
   return Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index).map(p => p.imageinfo && p.imageinfo[0]).filter(i => i && /jpe?g|png/.test(i.mime)).map(i => i.thumburl);
 }
-async function srcOpenverse(q, cat) {
+const BADWORDS = /(skull|death|dead|horror|zombie|blood|gun|weapon|war|knife|halloween|devil|demon|ghost|beer|wine|whisk|alcohol|cigar|smok|drug|sexy|nude|bikini|kiss|scary|monster|grave|coffin|bomb|fight|cocktail|tattoo|poster|logo|text|diagram|chart|map|flag|meme)/i;
+async function srcOpenverse(q, cat, need) {
   if (openverseOff) return [];
   try {
-    const j = await getJSON(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=8&mature=false${cat ? '&category=' + cat : ''}`);
-    return (j.results || []).map(r => r.thumbnail || r.url).filter(Boolean);
+    const j = await getJSON(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=14&mature=false${cat ? '&category=' + cat : ''}`);
+    const words = (need || '').toLowerCase().split(/\s+/).filter(w => w.length > 2 && !/^(the|and|for|with|cartoon|clipart|illustration|kids|children)$/.test(w)).map(w => w.replace(/(es|s)$/, ''));
+    return (j.results || []).filter(r => {
+      const meta = ((r.title || '') + ' ' + (r.tags || []).map(t => t.name).join(' ')).toLowerCase();
+      if (BADWORDS.test(meta)) return false;
+      return !words.length || words.some(w => meta.includes(w));
+    }).map(r => r.thumbnail || r.url).filter(Boolean);
   } catch (e) { if (String(e.message) === '429') openverseOff = true; return []; }
 }
-async function webCands(q, exact) {
-  const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '');
+async function webCands(q, exact, fun) {
+  const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '') + (fun ? 'f' : '');
   if (QCACHE[key]) return QCACHE[key];
   const lists = [];
   const safe = async f => { try { return await f(); } catch (e) { return []; } };
-  if (exact) lists.push(await safe(() => srcWikipedia(q)));
-  if (o.style === 'cartoon') {
-    lists.push(await safe(() => srcOpenverse(q + ' cartoon', 'illustration')));
-    lists.push(await safe(() => srcOpenverse(q, 'illustration')));
+  // Real things (a turnip, neem, a cotton shirt) → real photos first so children recognise them.
+  // Ideas and stories → friendly illustrations first. "Mostly cartoons" / "Real photos only" override.
+  const wantFun = o.style === 'cartoon' || (o.style === 'mix' && fun && !exact);
+  if (o.style !== 'photo' && wantFun) {
+    lists.push(await safe(() => srcOpenverse(q + ' cartoon', 'illustration', q)));
+    lists.push(await safe(() => srcOpenverse(q, 'illustration', q)));
+    lists.push(await safe(() => srcOpenverse(q + ' for kids', null, q)));
     lists.push(await safe(() => srcWikipedia(q)));
   } else {
     lists.push(await safe(() => srcWikipedia(q)));
-    lists.push(await safe(() => srcOpenverse(q, 'photograph')));
+    lists.push(await safe(() => srcOpenverse(q, 'photograph', q)));
+    if (o.style !== 'photo') lists.push(await safe(() => srcOpenverse(q + ' cartoon', 'illustration', q)));
   }
   lists.push(await safe(() => srcCommons(q)));
   const out = [...new Set(lists.flat())];
@@ -867,7 +882,7 @@ async function buildCands(slot) {
   const o = opt();
   const book = slot.seg && S.an ? { book: true } : null;
   let web = [];
-  if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact)).map(u => ({ url: u }));
+  if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact, !!slot.fun)).map(u => ({ url: u }));
   if (o.src === 'web') return web;
   if (o.src === 'pages') return book ? [book] : web.length ? [] : [];
   if (o.src === 'book') return book ? [book, ...web] : web;
@@ -909,9 +924,49 @@ async function resolveAll() {
 /* ================= layout (shared by preview and PPT) ================= */
 const W = 13.333, H = 7.5;
 const THEMES = {
+  kids: { kids: true, title: '5F3DC4', text: '1E2A4A', head: 'E8590C', label: '1E2A4A', font: 'Comic Sans MS', titleFont: 'Comic Sans MS', caps: false, italic: false, bold: false, shadow: false, frame: 'card' },
   circuit: { bgTitle: () => BG.A1, bg: () => BG.A2, title: 'FF0000', text: 'FFFFFF', head: 'FFE14D', label: 'FFE14D', font: 'Bahnschrift', titleFont: 'Bahnschrift', caps: true, italic: true, bold: true, shadow: true, frame: 'card' },
   teal: { bgTitle: () => BG.B, bg: () => BG.B, title: 'FFFFFF', text: 'FFFFFF', head: 'FFD966', label: 'FFFFFF', font: 'Calibri', titleFont: 'Algerian', caps: false, italic: false, bold: false, shadow: false, frame: 'black', dropCap: true, tab: true }
 };
+/* ---- kids theme: cheerful backgrounds drawn in the browser ---- */
+const KPAL = [
+  { a: '#e6f6ff', b: '#c7e9ff', acc: 'E8590C', acc2: '1C7ED6' },
+  { a: '#ecfbe8', b: '#cdf0c4', acc: '7048E8', acc2: '2B8A3E' },
+  { a: '#fff9db', b: '#ffec99', acc: 'D6336C', acc2: 'E67700' },
+  { a: '#fff0f3', b: '#ffd6e0', acc: '1971C2', acc2: 'C2255C' },
+  { a: '#f3f0ff', b: '#e0d7ff', acc: 'E8590C', acc2: '6741D9' }
+];
+const KBG = {};
+function kidsBg(i, kind) {
+  const key = kind + i; if (KBG[key]) return KBG[key];
+  const p = KPAL[i % KPAL.length], c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+  const x = c.getContext('2d');
+  let seed = 7 + i * 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, p.a); g.addColorStop(1, p.b); x.fillStyle = g; x.fillRect(0, 0, 1280, 720);
+  // soft polka dots
+  x.globalAlpha = 0.18; x.fillStyle = '#ffffff';
+  for (let yy = 20; yy < 660; yy += 46) for (let xx = (yy / 46 % 2) * 23 + 10; xx < 1280; xx += 46) { x.beginPath(); x.arc(xx, yy, 5, 0, 7); x.fill(); }
+  x.globalAlpha = 1;
+  const cloud = (cx, cy, s) => { x.fillStyle = 'rgba(255,255,255,.92)'; [[0, 0, 26], [24, -12, 30], [52, 0, 24], [26, 8, 26]].forEach(([dx, dy, r]) => { x.beginPath(); x.arc(cx + dx * s, cy + dy * s, r * s, 0, 7); x.fill(); }); };
+  cloud(70, 48, 1.1); cloud(1170, 40, 0.9);
+  if (kind === 'title' || kind === 'end') {
+    // sun
+    x.fillStyle = '#ffd43b'; x.beginPath(); x.arc(1205, 95, 48, 0, 7); x.fill();
+    x.strokeStyle = '#fcc419'; x.lineWidth = 7; x.lineCap = 'round';
+    for (let a = 0; a < 12; a++) { const t = a * Math.PI / 6; x.beginPath(); x.moveTo(1205 + Math.cos(t) * 62, 95 + Math.sin(t) * 62); x.lineTo(1205 + Math.cos(t) * 82, 95 + Math.sin(t) * 82); x.stroke(); }
+    // rainbow
+    ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'].forEach((col, j) => { x.strokeStyle = col; x.lineWidth = 14; x.beginPath(); x.arc(150, 760, 300 - j * 14, Math.PI * 1.08, Math.PI * 1.62); x.stroke(); });
+  }
+  // confetti stars
+  const star = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); for (let k2 = 0; k2 < 10; k2++) { const rr = k2 % 2 ? r * 0.45 : r, t = -Math.PI / 2 + k2 * Math.PI / 5; x.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); } x.closePath(); x.fill(); };
+  const cols = ['#ffd43b', '#ff8787', '#74c0fc', '#b197fc', '#8ce99a'];
+  for (let k2 = 0; k2 < 9; k2++) { const side = k2 % 2; star(side ? 1240 - rnd() * 40 : 20 + rnd() * 40, 150 + rnd() * 420, 7 + rnd() * 7, cols[k2 % 5]); }
+  // grass with flowers at the bottom
+  x.fillStyle = '#8ce99a'; x.beginPath(); x.moveTo(0, 720); for (let xx = 0; xx <= 1280; xx += 40) x.quadraticCurveTo(xx + 20, 668 + rnd() * 10, xx + 40, 686); x.lineTo(1280, 720); x.fill();
+  x.fillStyle = '#51cf66'; x.fillRect(0, 700, 1280, 20);
+  for (let k2 = 0; k2 < 14; k2++) { const fx = 30 + k2 * 92 + rnd() * 30, fy = 694 + rnd() * 10, col = cols[(k2 + i) % 5]; x.fillStyle = col; for (let pp = 0; pp < 5; pp++) { const t = pp * 1.2566; x.beginPath(); x.arc(fx + Math.cos(t) * 6, fy + Math.sin(t) * 6, 5, 0, 7); x.fill(); } x.fillStyle = '#fff3bf'; x.beginPath(); x.arc(fx, fy, 4, 0, 7); x.fill(); }
+  return (KBG[key] = c.toDataURL('image/jpeg', 0.88));
+}
 function fitFS(lines, w, h, max, min, caps, bold) {
   const cw = (caps ? 0.6 : 0.5) + (bold ? 0.04 : 0);
   for (let fs = max; fs >= min; fs--) {
@@ -921,7 +976,66 @@ function fitFS(lines, w, h, max, min, caps, bold) {
   }
   return min;
 }
-function layout(s, k, th) {
+function layoutKids(s, k, si) {
+  const E = [], p = KPAL[si % KPAL.length], DARK = '1E2A4A', F = 'Comic Sans MS';
+  const txt = (x, y, w, h, paras, extra = {}) => E.push(Object.assign({ k: 'txt', x, y, w, h, paras }, extra));
+  const img = (x, y, w, h, slot) => E.push({ k: 'img', x, y, w, h, slot, frame: 'card' });
+  const box = (x, y, w, h, alpha = 0.12, r = 0.3, line) => E.push({ k: 'rect', x, y, w, h, fill: 'FFFFFF', alpha, r, line });
+  const pill = (t, x, y, maxW, center, bind = 'heading') => {
+    const fs = fitFS([t], maxW - 0.5, 0.75, 32, 18, false, true);
+    const w = Math.min(maxW, t.length * fs * 0.55 / 72 + 0.8), xx = center ? x + (maxW - w) / 2 : x;
+    box(xx, y, w, 0.85, 0, 0.42, p.acc);
+    txt(xx, y, w, 0.85, [{ t, fs, color: p.acc, bold: true, align: 'center', font: F }], { bind, valign: 'middle' });
+  };
+  if (s.type === 'title') {
+    const fs = fitFS([s.title], 11.4, 1.6, 60, 30, false, true);
+    txt(0.95, 0.45, 11.4, 1.6, [{ t: s.title, fs, color: '5F3DC4', bold: true, align: 'center', font: F }], { bind: 'title', valign: 'middle' });
+    const sub = s.subtitle || "Let's learn together!";
+    txt(1.6, 2.0, 10.1, 0.9, [{ t: sub, fs: fitFS([sub], 10.1, 0.9, 24, 14, false, false), color: p.acc, align: 'center', font: F }], { bind: 'subtitle', valign: 'middle' });
+    img(1.4, 3.0, 5.0, 3.65, s.slots[0]); img(6.95, 3.0, 5.0, 3.65, s.slots[1]);
+  } else if (s.type === 'text' || s.type === 'recap' || s.type === 'end') {
+    const body = s.type === 'recap' ? (s.sentences || []).map((x, i) => (i + 1) + '. ' + x) : (s.sentences || []);
+    const nWords = body.join(' ').split(/\s+/).length;
+    let v = s.type === 'recap' ? 3 : s.type === 'end' ? 4 : k % 3;
+    if (v === 2 && nWords > 22) v = k % 2;
+    const sl0 = s.slots && s.slots[0];
+    if (s.type === 'text' && sl0 && sl0.cands && !sl0.img && !sl0.loading) v = 3; // no picture found → text fills the slide
+    let tb, ib, hx, hw, hc = false;
+    if (v === 0) { hx = 0.6; hw = 6.2; tb = [0.6, 1.4, 6.2, 5.1]; ib = [7.1, 0.55, 5.7, 6.0]; }
+    else if (v === 1) { ib = [0.5, 0.55, 5.7, 6.0]; hx = 6.6; hw = 6.2; tb = [6.6, 1.4, 6.2, 5.1]; }
+    else if (v === 2) { hx = 0.95; hw = 11.4; hc = true; ib = [2.4, 1.3, 8.5, 3.55]; tb = [1.0, 5.0, 11.3, 1.6]; }
+    else if (v === 3) { hx = 0.95; hw = 11.4; hc = true; tb = [1.0, 1.4, 11.3, 5.1]; }
+    else { hx = 0.95; hw = 11.4; hc = true; ib = [3.9, 2.55, 5.5, 4.0]; tb = [1.0, 1.4, 11.3, 1.0]; }
+    if (s.type === 'end') {
+      txt(0.95, 0.3, 11.4, 1.2, [{ t: s.heading, fs: 54, color: '5F3DC4', bold: true, align: 'center', font: F }], { bind: 'heading', valign: 'middle' });
+    } else if (s.heading) pill(s.heading, hx, 0.4, hw, hc);
+    if (body.length) {
+      const fs = fitFS(body, tb[2] - 0.5, tb[3] - 0.4, v === 2 ? 34 : 40, 16, false, false);
+      box(tb[0], tb[1], tb[2], tb[3], 0.12, 0.3);
+      txt(tb[0] + 0.25, tb[1] + 0.2, tb[2] - 0.5, tb[3] - 0.4, body.map(t => ({ t, fs, color: DARK, font: F, align: v >= 2 ? 'center' : 'left' })), { bind: 'sentences', valign: 'middle' });
+    }
+    if (ib && s.slots && s.slots[0]) img(ib[0], ib[1], ib[2], ib[3], s.slots[0]);
+  } else if (s.type === 'gallery') {
+    pill(s.heading || '', 0.95, 0.3, 11.4, true);
+    let top = 1.3;
+    if (s.context) { box(1.0, 1.25, 11.3, 0.95, 0.12, 0.25); txt(1.15, 1.25, 11.0, 0.95, [{ t: s.context, fs: fitFS([s.context], 11.0, 0.95, 24, 13, false, false), color: DARK, align: 'center', font: F }], { bind: 'context', valign: 'middle' }); top = 2.35; }
+    const n = s.slots.length, cols = n <= 3 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
+    const gw = 11.6, gh = 6.75 - top, cw = gw / cols, ch = gh / rows;
+    s.slots.forEach((sl, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const inRow = Math.min(cols, n - r * cols), off = (cols - inRow) * cw / 2;
+      const x = 0.85 + off + c * cw + 0.15, y = top + r * ch + 0.02, w = cw - 0.3, hh = ch - 0.62;
+      img(x, y, w, hh, sl);
+      const lab = s.items[i].label;
+      txt(x, y + hh + 0.04, w, 0.52, [{ t: lab, fs: fitFS([lab], w, 0.52, 24, 12, false, true), color: i % 2 ? p.acc2 : p.acc, bold: true, align: 'center', font: F }], { bind: 'label:' + i });
+    });
+  } else if (s.type === 'photo') {
+    img(1.2, 0.35, 10.9, 6.3, s.slots[0]);
+  }
+  return E;
+}
+function layout(s, k, th, si = 0) {
+  if (th.kids) return layoutKids(s, k, si);
   const E = []; const C = t => th.caps ? t.toUpperCase() : t;
   const txt = (x, y, w, h, paras, extra = {}) => E.push(Object.assign({ k: 'txt', x, y, w, h, paras }, extra));
   const img = (x, y, w, h, slot, frame) => E.push({ k: 'img', x, y, w, h, slot, frame });
@@ -936,10 +1050,10 @@ function layout(s, k, th) {
       if (s.subtitle) txt(1.6, 3.6, 10.1, 1.3, [{ t: s.subtitle, fs: fitFS([s.subtitle], 10.1, 1.3, 22, 12, false, false), color: 'FFFFFF', align: 'center' }], { bind: 'subtitle' });
       img(2.2, 5.0, 4.2, 2.3, s.slots[0], th.frame); img(6.9, 5.0, 4.2, 2.3, s.slots[1], th.frame);
     }
-  } else if (s.type === 'text' || s.type === 'recap') {
+  } else if (s.type === 'text' || s.type === 'recap' || s.type === 'end') {
     const nWords = (s.sentences || []).join(' ').split(/\s+/).length;
-    let v = s.type === 'recap' ? 3 : k % 3;
-    if (v === 2 && nWords > 26) v = k % 2;
+    let v = s.type === 'recap' ? 3 : s.type === 'end' ? 2 : k % 3;
+    if (v === 2 && nWords > 26 && s.type !== 'end') v = k % 2;
     let tb, ib;
     if (v === 0) { tb = [0.95, 0.4, 5.4, 6.7]; ib = [6.55, 0.3, 6.55, 6.9]; }
     else if (v === 1) { ib = [0.25, 0.3, 6.45, 6.9]; tb = [7.0, 0.4, 5.95, 6.7]; }
@@ -982,6 +1096,10 @@ function fitRect(box, im) {
   return { x: x + (w - fw) / 2, y: y + (h - fh) / 2, w: fw, h: fh };
 }
 
+function bgFor(th, s, si) {
+  if (th.kids) return kidsBg(si, s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : 'page');
+  return s.type === 'title' ? th.bgTitle() : th.bg();
+}
 /* ================= preview ================= */
 function renderAll() {
   const th = THEMES[opt().theme];
@@ -990,15 +1108,19 @@ function renderAll() {
   S.slides.forEach((s, si) => {
     const k = s.type === 'text' ? tk++ : 0;
     const wrap = document.createElement('div'); wrap.className = 'sw';
-    const kind = { title: 'Title', text: s.fact ? 'Fact' : 'Lesson', gallery: 'Pictures', recap: 'Revision', photo: 'Book page' }[s.type];
+    const kind = { title: 'Title', text: s.fact ? 'Fact' : 'Lesson', gallery: 'Pictures', recap: 'Revision', photo: 'Book page', end: 'Well done' }[s.type];
     wrap.innerHTML = `<div class="meta"><span>Slide ${si + 1} · ${kind}</span></div>`;
     const del = document.createElement('button'); del.textContent = '✕ remove'; del.onclick = () => { S.slides.splice(si, 1); renderAll(); };
     wrap.querySelector('.meta').appendChild(del);
     const sl = document.createElement('div'); sl.className = 'slide';
-    sl.style.backgroundImage = `url(${s.type === 'title' ? th.bgTitle() : th.bg()})`;
-    for (const e of layout(s, k, th)) {
+    sl.style.backgroundImage = `url(${bgFor(th, s, si)})`;
+    for (const e of layout(s, k, th, si)) {
       const d = document.createElement('div'); d.className = 'el ' + e.k;
       Object.assign(d.style, { left: e.x / W * 100 + '%', top: e.y / H * 100 + '%', width: e.w / W * 100 + '%', height: e.h / H * 100 + '%' });
+      if (e.k === 'rect') {
+        Object.assign(d.style, { background: `rgba(255,255,255,${1 - e.alpha})`, borderRadius: (e.r / W * 100) + 'cqw', border: e.line ? `0.25cqw solid #${e.line}` : 'none', boxSizing: 'border-box', pointerEvents: 'none' });
+        sl.appendChild(d); continue;
+      }
       if (e.k === 'txt') {
         d.contentEditable = 'true'; d.spellcheck = true;
         d.style.display = 'flex'; d.style.flexDirection = 'column';
@@ -1032,7 +1154,7 @@ function renderAll() {
           const sq = document.createElement('span'); sq.innerHTML = '🔍<span class="lbl"> search</span>'; sq.title = 'Search another picture';
           sq.onclick = async () => { const q = prompt('Search picture for:', slot.q || ''); if (!q) return; slot.q = q; slot.cands = null; slot.i = -1; slot.img = null; renderAll(); await advance(slot); renderAll(); };
           const gg = document.createElement('span'); gg.innerHTML = 'G<span class="lbl"> Google</span>'; gg.title = 'Find on Google Images';
-          gg.onclick = () => { S.pasteSlot = slot; window.open('https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(slot.q + (opt().style === 'cartoon' ? ' cartoon' : '')), '_blank'); flash(IS_PHONE ? 'In Google: long-press the picture → Download image. Then come back and tap “⤒ my picture”.' : 'Copy an image in Google, then come back here and press Ctrl+V.'); };
+          gg.onclick = () => { S.pasteSlot = slot; window.open('https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(slot.q + (opt().style === 'cartoon' || slot.fun ? ' for kids' : '')), '_blank'); flash(IS_PHONE ? 'In Google: long-press the picture → Download image. Then come back and tap “⤒ my picture”.' : 'Copy an image in Google, then come back here and press Ctrl+V.'); };
           tools.append(up, sq, gg); d.appendChild(tools);
         }
       }
@@ -1099,12 +1221,16 @@ $('#dlBtn').onclick = async () => {
     const o = opt(), th = THEMES[o.theme];
     const pptx = new PptxGenJS(); pptx.layout = 'LAYOUT_WIDE';
     let tk = 0;
-    for (const s of S.slides) {
+    for (let si = 0; si < S.slides.length; si++) {
+      const s = S.slides[si];
       const k = s.type === 'text' ? tk++ : 0;
       const sl = pptx.addSlide();
-      sl.background = { data: s.type === 'title' ? th.bgTitle() : th.bg() };
-      for (const e of layout(s, k, th)) {
-        if (e.k === 'txt') {
+      if (th.kids) { sl.background = { color: 'FFFFFF' }; sl.addImage({ data: bgFor(th, s, si), x: 0, y: 0, w: W, h: H }); }
+      else sl.background = { data: bgFor(th, s, si) };
+      for (const e of layout(s, k, th, si)) {
+        if (e.k === 'rect') {
+          sl.addShape(pptx.ShapeType.roundRect, { x: e.x, y: e.y, w: e.w, h: e.h, rectRadius: e.r, fill: { color: 'FFFFFF', transparency: Math.round(e.alpha * 100) }, line: e.line ? { color: e.line, width: 2.5 } : { type: 'none' } });
+        } else if (e.k === 'txt') {
           const runs = [];
           e.paras.forEach((p, i) => {
             const base = { fontSize: p.fs, color: p.color, bold: !!p.bold, italic: !!p.italic, fontFace: p.font || th.font, align: p.align || 'left', paraSpaceAfter: Math.round(p.fs * 0.35), breakLine: false };
