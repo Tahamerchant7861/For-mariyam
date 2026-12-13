@@ -131,7 +131,8 @@
         <div><label>Picture style</label>
           <select id="o_style"><option value="mix" selected>Mixed: real photos of things + fun pictures for ideas</option><option value="cartoon">Mostly cartoons / illustrations</option><option value="photo">Real photos only</option></select></div>
         <div class="opt"><label>Cartoon friend on the first and last slide</label>
-          <select id="o_char"><option value="Chhota Bheem" selected>Chhota Bheem</option><option value="Doraemon">Doraemon</option><option value="Motu Patlu">Motu Patlu</option><option value="Mickey Mouse">Mickey Mouse</option><option value="Tom and Jerry">Tom and Jerry</option><option value="Peppa Pig">Peppa Pig</option><option value="Shin-chan">Shin-chan</option><option value="Pikachu">Pikachu</option><option value="Bugs Bunny">Bugs Bunny</option><option value="">No cartoon friend</option></select></div>
+          <select id="o_char"><option value="mine" selected>My cartoon friends (a different one each time)</option><option value="Chhota Bheem">Chhota Bheem</option><option value="Doraemon">Doraemon</option><option value="Motu Patlu">Motu Patlu</option><option value="Mickey Mouse">Mickey Mouse</option><option value="Tom and Jerry">Tom and Jerry</option><option value="Peppa Pig">Peppa Pig</option><option value="Shin-chan">Shin-chan</option><option value="Pikachu">Pikachu</option><option value="Bugs Bunny">Bugs Bunny</option><option value="">No cartoon friend</option></select>
+          <button type="button" id="friendsBtn" style="margin-top:6px">➕ Add my cartoon friends (pick many pictures at once)</button> <span id="friendsN" style="font-size:12px;color:#666"></span></div>
         <div><label>OCR accuracy</label>
           <select id="o_acc"><option value="best">Best (two reading passes, slower)</option><option value="fast">Fast (one pass)</option></select></div>
         <div><label>Sentences per slide</label>
@@ -1404,9 +1405,33 @@ async function drawToon(c) {
   return { data: cv.toDataURL('image/jpeg', 0.9), w: W2, h: H2, src: 'toon' };
 }
 function charName() { const e = $('#o_char'); return e ? e.value : ''; }
+const FRIENDS_KEY = 'formariyam_friends';
+function friends() { try { return JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]'); } catch (e) { return []; } }
+async function shrinkPic(data, max = 600) {
+  const im = await loadImg(data), k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+function friendsCount() { const el = $('#friendsN'); if (el) { const n = friends().length; el.textContent = n ? n + ' saved on this phone' : 'none saved yet'; } }
+setTimeout(() => {
+  friendsCount();
+  const b = $('#friendsBtn'); if (!b) return;
+  b.onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.multiple = true;
+    f.onchange = async () => {
+      const list = friends();
+      for (const file of f.files) { try { const d = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }); list.push(await shrinkPic(d)); } catch (e) {} }
+      let keep = list.slice(-14);
+      for (;;) { try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(keep)); break; } catch (e) { if (keep.length <= 1) break; keep = keep.slice(1); } }
+      friendsCount(); $('#o_char').value = 'mine';
+      flash(keep.length + ' cartoon friends saved on this phone. They will be on the first and last slide of every PPT.');
+      S.slides && S.slides.flatMap(s => s.slots || []).filter(x => x.char).forEach(x => { x.cands = null; x.i = -1; x.img = null; x.hist = []; x.q = charName(); });
+      if (S.slides && S.slides.length) { for (const s2 of S.slides) for (const x of (s2.slots || [])) if (x.char) await advance(x); renderAll(); }
+    }; f.click(); };
+}, 0);
 const CHAR_KEY = n => 'formariyam_char_' + n.toLowerCase().replace(/[^a-z]+/g, '_');
 function charSaved(n) { try { return JSON.parse(localStorage.getItem(CHAR_KEY(n)) || '[]'); } catch (e) { return []; } }
 async function charSave(n, data) {
+  if (n === 'mine') { try { const l = friends(); l.push(await shrinkPic(data)); localStorage.setItem(FRIENDS_KEY, JSON.stringify(l.slice(-14))); friendsCount(); } catch (e) {} return; }
   try {
     const im = await loadImg(data), k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
@@ -1416,6 +1441,11 @@ async function charSave(n, data) {
 }
 async function buildCands(slot) {
   const o = opt();
+  if (slot.char && slot.q === 'mine') {
+    const pool = friends(); if (!pool.length) return [];
+    let start = 0; try { start = +(localStorage.getItem('formariyam_friend_turn') || 0); localStorage.setItem('formariyam_friend_turn', String(start + 1)); } catch (e) { start = Math.floor(Math.random() * pool.length); }
+    return pool.map((d, i) => ({ saved: pool[(start + i) % pool.length] }));
+  }
   if (slot.char) {   // her saved pictures of this cartoon friend first, then free picture sites
     const saved = charSaved(slot.q).map(d => ({ saved: d }));
     const safe = async f => { try { return await f(); } catch (e) { return []; } };
@@ -2018,7 +2048,7 @@ function renderAll() {
         if (slot && slot.char && !slot.img && !slot.loading) {
           const ph = document.createElement('div');
           Object.assign(ph.style, { position: 'absolute', inset: '0', border: '0.35cqw dashed #e8590c', borderRadius: '1cqw', background: 'rgba(255,255,255,.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', font: '700 2.3cqw "Comic Sans MS", sans-serif', color: '#e8590c', padding: '0.6cqw', cursor: 'pointer' });
-          ph.textContent = '➕ Add ' + slot.q + ': tap G, copy a picture, then tap 📋 (saved for next time)';
+          ph.textContent = slot.q === 'mine' ? '➕ Add your cartoon friends: Settings → “Add my cartoon friends”, or tap ⤒ here' : '➕ Add ' + slot.q + ': tap G, copy a picture, then tap 📋 (saved for next time)';
           d.appendChild(ph);
         }
         if (slot && slot.img) {
