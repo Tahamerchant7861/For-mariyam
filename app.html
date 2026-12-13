@@ -83,7 +83,7 @@
   .qtotal{font-weight:700;padding:6px 12px;border-radius:8px}
   .qtotal.ok{background:#e6fcf5;color:#087f5b}.qtotal.bad{background:#fff4e6;color:#d9480f}
   @media (max-width:600px){ .qctl{margin-left:0} .tab{flex:1;padding:10px 6px;font-size:14px} }
-  @media (hover:none){ .imgtools{display:flex} .el.img:hover::after{content:none} .imgtools span{font-size:13px;padding:4px 7px;line-height:1} .imgtools .lbl{display:none} }
+  @media (hover:none){ .imgtools{display:flex;top:auto;bottom:3px;opacity:.88} .el.img:hover::after{content:none} .imgtools span{font-size:10px;padding:3px 5px;line-height:1} .imgtools .lbl{display:none} }
   @media (max-width:600px){
     header{padding:14px 16px} header h1{font-size:20px} header p{font-size:13px}
     main{padding:10px} .card{padding:12px} #drop{padding:16px 10px}
@@ -705,6 +705,7 @@
     if (/\b(we|they|you|i|he|she)\s+(get|have|eat|use|make|see)\s+[A-Za-z]+\s+(add|adds|give|gives|make|makes|are|is|keep|keeps)\b/i.test(t)) return false;   // "We get Prices add…"
     if (/\b(and|or|but)\s+(to|of|for|by)\s+(our|the|a|their)\b/i.test(t) && /,\s*(and|or)\s+(to|of)\b/i.test(t)) return false; // "aroma, and to our dishes"
     if (/\b(\w+)\s+\1\b/i.test(t)) return false;
+    if (/\b(These|They|This|It|Those)\s+(We|They|I|You|These)\b/.test(t) || /[:;,]\s*(They|These|It|This)[.!?]?$/.test(t)) return false;   // "These We get…", "…: They."
     { const m = t.match(/^([A-Za-z]{4,})\b/); if (m && t.split(/\s+/).length < 12 && new RegExp('\\b(of|from)\\s+(the\\s+)?' + m[1].replace(/s$/i, '') + 's?\\b', 'i').test(t.slice(m[1].length))) return false; }   // "Trees are cut branches of trees"
     return true;
   }
@@ -1087,6 +1088,14 @@ async function rebuild(fresh) {
     const tt = (o.title || an.title || 'this lesson').replace(/^L\.No\s*\d+\s*/i, '');
     S.slides.push({ type: 'end', heading: 'Well done! ⭐', sentences: ['Now you know about ' + tt + '.'], images: [{ q: 'happy children celebrating cartoon', fun: true }] });
   }
+  { const hs = S.slides.map(s => s.heading).filter(Boolean);
+    S.slides.forEach(s => {
+      if (!s.heading) return;
+      let h = s.heading.replace(/\s*\b(h?ave a look|let'?s (learn|know|do|talk|think|see)|think and (answer|tell)|fun time|do you know|know more)\b.*$/i, '').replace(/\s+(of|the|and|to|a|an|in|for)$/i, '').trim();
+      const longer = hs.find(o => o !== s.heading && o.toLowerCase().startsWith(h.toLowerCase() + ' ') && !/\b(ave|have) a look\b/i.test(o));
+      if (longer && h !== s.heading) h = longer;   // only when a broken ending was cut off
+      if (h) s.heading = h;
+    }); }
   // fallback: nothing readable → page photos
   if (S.slides.length <= 1) S.pagesView.forEach((p, i) => S.slides.push({ type: 'photo', heading: 'Page ' + (i + 1), crop: { page: i, x0: 0, y0: 0, x1: p.w, y1: p.h } }));
   renderStrip();
@@ -1167,14 +1176,6 @@ function attachSlots() {
     else if (s.type === 'text') {
       const bp = bookPicFor(s);
       s.slots = [Object.assign(newSlot(s.images[0].q, null), { fun: true, bookPic: aiOn() ? null : bp })];
-      if (bp && aiOn()) {
-        try {
-          const first = cropToData(pageImgFor(bp.page), bp);
-          const v = S.pagesView[bp.page] || {};
-          const others = (v.blobs || []).filter(b => !(b.x0 === bp.x0 && b.y0 === bp.y0) && (b.x1 - b.x0) * (b.y1 - b.y0) > (v.w || 1) * (v.h || 1) * 0.008).map(b => Object.assign({ page: bp.page }, b));
-          s.slots.push(Object.assign(newSlot(s.images[0].q, null), { inset: true, img: first, hist: [first], hi: 0, bookList: others, cands: null, i: -1 }));
-        } catch (e) {}
-      }
     }
     else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
     else if (s.type === 'gallery') { const hh = (s.heading || '').toLowerCase().split(/[^a-z]+/).filter(w => HINTMAP[w]).pop(); s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: hh || it.hint || '' })); }
@@ -1233,28 +1234,31 @@ async function srcWikipediaExact(item, hint) {
   }
   return scored.sort((a, b) => b.sc - a.sc).map(x => x.u);
 }
+const CHARACTERS = /(looney|disney|pixar|marvel|warner|nickelodeon|cartoon network|dreamworks|nintendo|pokemon|pokémon|mickey|minnie|donald duck|goofy|elmer|fudd|bugs bunny|daffy|porky|tweety|sylvester|tom and jerry|scooby|simpson|spongebob|garfield|snoopy|peanuts|popeye|winnie|pooh|doraemon|shin ?chan|chhota bheem|chota bheem|motu patlu|peppa|paw patrol|frozen|elsa|barbie|batman|superman|spider|hello kitty|smurf|minion|shrek|mario|sonic|pikachu|character|mascot|fan ?art|comic)/i;
 const PEOPLE = /\b(singer|actor|actress|musician|band|concert|album|song|rapper|celebrity|model|fashion|portrait|selfie|wedding|bride|politician|president|minister|footballer|cricketer|player|team|stadium|band|dj|festival stage|performer|performance|woman|women|man|men|girl|boy|lady|guy|people|person|face|cosplay|car|logo|brand|advert|book cover|movie|film|anime|game|screenshot|street|building|city|church|hotel|restaurant|shop|store|market stall|graffiti|tshirt|t-shirt|sticker|emoji|font|alphabet|map|flag|coat of arms|seal|chart|diagram|graph|icon set)\b/i;
 const BADWORDS = /(skull|death|dead|horror|zombie|blood|gun|weapon|war|knife|halloween|devil|demon|ghost|beer|wine|whisk|alcohol|cigar|smok|drug|sexy|nude|bikini|kiss|scary|monster|grave|coffin|bomb|fight|cocktail|tattoo|poster|logo|text|diagram|chart|map|flag|meme)/i;
-const stem = w => w.toLowerCase().replace(/(ies)$/, 'y').replace(/(ves)$/, 'f').replace(/(es|s)$/, '');
+const stem = w => { w = w.toLowerCase(); if (w.length < 4) return w; if (/ies$/.test(w)) return w.slice(0, -3) + 'y'; if (/ves$/.test(w)) return w.slice(0, -3) + 'f'; if (/(ss|x|z|ch|sh)es$/.test(w)) return w.slice(0, -2); if (/s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1); return w; };
 // the words a picture MUST be about (the first word is the main thing on the slide)
 const QSKIP = /^(the|and|for|with|cartoon|clipart|illustration|kids|children|drawing|photo|picture|useful|uses|use|things|thing|ways|many|some|other|others|people|our|their|happy|good|nice|special|celebrating|dioxide)$/;
 function keyWords(q) { const all = (q || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && !QSKIP.test(w)); const noPlant = all.filter(w => !/^plants?$/.test(w)); return noPlant.length ? noPlant : all; }
 function mustWords(q) { return keyWords(q).map(stem); }
-function aboutIt(meta, q) { const m = meta.toLowerCase(), ws = mustWords(q); if (PEOPLE.test(m) || BADWORDS.test(m)) return false; if (!ws.length) return true; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return st.includes(' ' + ws[0]) || m.includes(ws[0]); }
-async function srcCommons(q, draw) {
+function aboutAll(meta, words) { const m = meta.toLowerCase(); if (PEOPLE.test(m) || BADWORDS.test(m) || CHARACTERS.test(m)) return false; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return words.every(w => st.includes(' ' + w) || m.includes(w)); }
+const TOPIC_NOUN = { plants: 'plant', animals: 'animal', space: 'space', water: 'water', food: 'food', home: 'family', transport: 'vehicle', body: 'body' };
+function aboutIt(meta, q) { const m = meta.toLowerCase(), ws = mustWords(q); if (PEOPLE.test(m) || BADWORDS.test(m) || CHARACTERS.test(m)) return false; if (!ws.length) return true; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return st.includes(' ' + ws[0]) || m.includes(ws[0]); }
+async function srcCommons(q, draw, all) {
   const main = mustWords(q)[0] || q;
   const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(q + (draw ? ' filetype:drawing' : ' filetype:bitmap'))}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
   return Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index)
-    .filter(p => aboutIt((p.title || '').replace(/^File:/, '').replace(/[_\-.]/g, ' '), main) && !/(locator|map|flag|coat|diagram|chart|graph|symbol|logo|icon|sign|text|font|anatomy|cross section|svg sprite)/i.test(p.title || ''))
+    .filter(p => (all ? aboutAll((p.title || '').replace(/^File:/, '').replace(/[_\-.]/g, ' '), all) : aboutIt((p.title || '').replace(/^File:/, '').replace(/[_\-.]/g, ' '), main)) && !/(locator|map|flag|coat|diagram|chart|graph|symbol|logo|icon|sign|text|font|anatomy|cross section|svg sprite)/i.test(p.title || ''))
     .map(p => p.imageinfo && p.imageinfo[0]).filter(i => i && /jpe?g|png|svg/.test(i.mime) && i.thumburl).map(i => i.thumburl);
 }
-async function srcOpenverse(q, cat, need, cartoonOnly) {
+async function srcOpenverse(q, cat, need, cartoonOnly, all) {
   if (openverseOff) return [];
   try {
     const j = await getJSON(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false${cat ? '&category=' + cat : ''}`);
     return (j.results || []).filter(r => {
       const meta = ((r.title || '') + ' ' + (r.tags || []).map(t => t.name).join(' '));
-      if (!aboutIt(meta, need || q)) return false;
+      if (all ? !aboutAll(meta, all) : !aboutIt(meta, need || q)) return false;
       if (cartoonOnly && !/(cartoon|clip ?art|clipart|illustration|vector|drawing|drawn|kawaii|cute|doodle|painting|watercolor|watercolour|sketch|art)/i.test(meta)) return false;
       return true;
     }).map(r => r.thumbnail || r.url).filter(Boolean);
@@ -1265,6 +1269,19 @@ async function webCands(q, exact, fun, hint) {
   const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '') + (fun ? 'f' : '') + '|' + (hint || '');
   if (QCACHE[key]) return QCACHE[key];
   const safe = async f => { try { return await f(); } catch (e) { return []; } };
+  if (fun && !exact) {   // an idea from the lesson text: the picture must show every key word, inside the lesson's subject
+    const kw = mustWords(q).slice(0, 2), tn = TOPIC_NOUN[curTopic()], tw = (TOPICS[curTopic()] || {}).words || '';
+    const need = kw.slice(); if (tn && !kw.some(w => (' ' + tw + ' ').includes(' ' + w))) need.push(tn);
+    const qq = need.join(' ');
+    let out2 = [];
+    if (need.length) out2 = mixLists([
+      await safe(() => srcCommons(qq + ' cartoon', true, need)),
+      await safe(() => srcOpenverse(qq + ' cartoon', 'illustration', qq, true, need)),
+      await safe(() => srcCommons(qq, true, need)),
+      o.style === 'cartoon' ? [] : await safe(() => srcOpenverse(qq, 'photograph', qq, false, need))
+    ]);
+    out2 = [...new Set(out2)]; QCACHE[key] = out2; return out2;
+  }
   const main = mustWords(q)[0] || q, ctx = HINTMAP[hint] || (TOPICS[curTopic()] && curTopic() !== 'general' ? TOPICS[curTopic()].name.toLowerCase().split(' ')[0] : '');
   // cartoon-style pictures: Commons drawings + Openverse illustrations, all checked to be about the slide's main word
   const toons = async () => mixLists([
@@ -1288,6 +1305,24 @@ async function webCands(q, exact, fun, hint) {
   QCACHE[key] = out;
   return out;
 }
+function fakeTransparent(im) {
+  // many clipart sites bake a grey-and-white checkerboard into the picture; it looks broken on a slide
+  const c = document.createElement('canvas'), n = 96; c.width = n; c.height = n; const x = c.getContext('2d');
+  const sw = Math.min(im.naturalWidth, im.naturalHeight) * 0.18;
+  let hits = 0;
+  for (const [sx, sy] of [[0, 0], [im.naturalWidth - sw, 0], [0, im.naturalHeight - sw], [im.naturalWidth - sw, im.naturalHeight - sw]]) {
+    x.clearRect(0, 0, n, n); x.drawImage(im, sx, sy, sw, sw, 0, 0, n, n);
+    const d = x.getImageData(0, 0, n, n).data; let light = 0, grey = 0, other = 0, flips = 0, prev = -1;
+    for (let p = 0; p < n * n; p++) {
+      const r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2], sat = Math.max(r, g, b) - Math.min(r, g, b), v = (r + g + b) / 3;
+      let k = 2; if (sat < 12 && v > 243) k = 0; else if (sat < 12 && v > 185 && v < 236) k = 1;
+      if (k === 0) light++; else if (k === 1) grey++; else other++;
+      if (p % n === 0) prev = -1; if (k < 2 && prev >= 0 && prev < 2 && k !== prev) flips++; prev = k;
+    }
+    if (grey > n * n * 0.25 && light > n * n * 0.25 && other < n * n * 0.25 && flips > n * 2) hits++;
+  }
+  return hits >= 2;
+}
 async function fetchAsData(url) {
   const tryOne = async u => {
     const r = await fetch(u, { mode: 'cors' });
@@ -1297,6 +1332,7 @@ async function fetchAsData(url) {
     const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
     const im = await loadImg(data);
     if (im.naturalWidth < 80 || im.naturalHeight < 80) throw new Error('tiny');
+    if (fakeTransparent(im)) throw new Error('checkerboard');
     let out = data, w = im.naturalWidth, h = im.naturalHeight;
     if (!/^data:image\/jpeg/.test(data)) { // webp/gif/png drawings → white background JPEG for PowerPoint and iPhone
       const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0); out = c.toDataURL('image/jpeg', 0.9);
