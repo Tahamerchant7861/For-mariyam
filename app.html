@@ -123,7 +123,7 @@
         <div><label>Pictures from</label>
           <select id="o_src"><option value="auto">Internet first, then my book pages</option><option value="book">My book pages first, then internet</option><option value="web">Internet only</option><option value="pages">My book pages only</option></select></div>
         <div><label>Lesson theme (design)</label>
-          <select id="o_topic"><option value="auto" selected>Auto-detect from the lesson</option><option value="maths">Maths (chalkboard, numbers)</option><option value="plants">Plants (garden)</option><option value="animals">Animals (jungle)</option><option value="space">Sun, Moon &amp; Space</option><option value="water">Water (sea, rain)</option><option value="english">English (ABC blocks, notebook)</option><option value="body">My Body &amp; Health</option><option value="general">General (rainbow)</option></select></div>
+          <select id="o_topic"><option value="auto" selected>Auto-detect from the lesson</option><option value="maths">Maths (chalkboard, numbers)</option><option value="plants">Plants (garden)</option><option value="animals">Animals (jungle)</option><option value="space">Sun, Moon &amp; Space</option><option value="water">Water (sea, rain)</option><option value="english">English (ABC blocks, notebook)</option><option value="body">My Body &amp; Health</option><option value="food">Food (fruits, kitchen)</option><option value="home">My Home &amp; Family</option><option value="transport">Transport (bus, car, road)</option><option value="general">General (rainbow)</option></select></div>
         <div><label>Fun cartoon pictures made by free AI</label>
           <select id="o_ai"><option value="on" selected>On – make cartoons from the lesson (slower)</option><option value="off">Off</option></select></div>
         <div><label>Picture style</label>
@@ -495,7 +495,7 @@
       const body = p.segs.filter(s => !s.used && s.kind === 'text' && s.y0 > f.y1 - f.h * 0.3 && s.y0 < f.y1 + f.h * 6 && Math.abs(s.x0 - f.x0) < f.h * 2.5).sort((a, b) => a.y0 - b.y0);
       body.forEach(s => s.used = true);
       const txt = body.map(s => s.text).join(' ');
-      if (txt) facts.push({ title: /granny/i.test(f.text) ? 'Granny Says' : 'Did You Know?', sentences: splitSentences(txt).filter(okSentence), rank: rank[p.idx], y: f.y0 });
+      if (txt) facts.push({ title: /granny/i.test(f.text) ? 'Granny Says' : 'Did You Know?', sentences: splitSentences(txt).map(fixSentence).map(x => headingRepair(x, '')).filter(okSentence), rank: rank[p.idx], y: f.y0 });
     }));
 
     // headings with horizontal "bands"
@@ -564,7 +564,8 @@
       // reading order inside a section: group into columns by x0
       texts.sort((a, b) => rank[a.page] - rank[b.page] || a.ord - b.ord);
       const joined = texts.map(s => s.text).join(' ').replace(/(\w)- (\w)/g, '$1$2');
-      sec.sentences = splitSentences(joined).map(fixSentence).filter(okSentence);
+      sec.sentences = splitSentences(joined).map(fixSentence).map(x => headingRepair(x, sec.title)).filter(okSentence);
+      if (sec.sentences[0] && /^(They|These)\s+(are|were|have|give|add|grow|help)\b/.test(sec.sentences[0]) && /^[A-Z][a-z]{3,}s$/.test((sec.title || '').trim())) sec.sentences[0] = sec.sentences[0].replace(/^(They|These)\b/, sec.title.trim());
     }
     // move a sentence to the section it clearly talks about (e.g. "We get cotton and jute fibres…" → "Fibres from Plants")
     { const GENK = /^(plant|part|thing|useful|other|more|some|eaten|small|hard|food|give|get|our|uses?)$/;
@@ -694,9 +695,41 @@
     if (s && !/[.!?"”]$/.test(s)) s = s.replace(/[,;:]$/, '') + '.';
     return s;
   }
+  // ---- does the sentence make sense? (OCR can lose words at the edge of a curved page) ----
+  const VERB_RE = /\b(is|are|was|were|am|be|been|have|has|had|do|does|did|can|could|will|would|should|must|may|get|gets|give|gives|make|makes|made|keep|keeps|take|takes|need|needs|grow|grows|eat|eats|use|uses|used|provide|provides|add|adds|come|comes|live|lives|help|helps|save|cut|called|see|look|looks|go|goes|play|plays|drink|drinks|wash|brush|run|fly|flies|swim|swims|sleep|sleeps|work|works|cook|cooks|wear|wear|tell|say|says|find|found|know|grow|let|put|keep|throw|waste|plant|water|cover|carry|carries|move|moves|build|builds|show|shows|stay|stays|feel|feels|smell|taste|hear|like|likes|love|loves|want|wants|give|bring|brings)\b/i;
+  function logical(s) {
+    const t = s.replace(/[“”"]/g, '');
+    if (!VERB_RE.test(t) && !/\b[a-z]{3,}ed\b/.test(t) && !/^(Do not|Don't|Never|Always)\b/.test(t)) return false;            // a piece with no action word ("Our day to day life.")
+    if (/\b(many|some|in|of|to|the|a|an|our|their|by|with|from|for|at|on|very)\s+(are|is|was|were|am)\b/i.test(t)) return false;   // "in many are our…"
+    if (/\b(that|which|who)\s+(us|them|me|him|her|it|you)[.!?]?$/i.test(t)) return false;           // "drinks that us."
+    if (/\b(we|they|you|i|he|she)\s+(get|have|eat|use|make|see)\s+[A-Za-z]+\s+(add|adds|give|gives|make|makes|are|is|keep|keeps)\b/i.test(t)) return false;   // "We get Prices add…"
+    if (/\b(and|or|but)\s+(to|of|for|by)\s+(our|the|a|their)\b/i.test(t) && /,\s*(and|or)\s+(to|of)\b/i.test(t)) return false; // "aroma, and to our dishes"
+    if (/\b(\w+)\s+\1\b/i.test(t)) return false;
+    { const m = t.match(/^([A-Za-z]{4,})\b/); if (m && t.split(/\s+/).length < 12 && new RegExp('\\b(of|from)\\s+(the\\s+)?' + m[1].replace(/s$/i, '') + 's?\\b', 'i').test(t.slice(m[1].length))) return false; }   // "Trees are cut branches of trees"
+    return true;
+  }
+  function headingRepair(s, head) {
+    if (!s) return s;
+    // OCR misreads of the heading word ("Prices" for "Spices") and lost little words we can safely put back
+    const hw = ((head || '').match(/[A-Za-z]{5,}/g) || []);
+    for (const h of hw) {
+      if (new RegExp('\\b' + h + '\\b', 'i').test(s)) continue;
+      s = s.replace(/\b[A-Za-z]{5,}\b/g, w => {
+        const a = w.toLowerCase(), b = h.toLowerCase();
+        if (a === b || a.slice(-3) !== b.slice(-3) || Math.abs(a.length - b.length) > 1) return w;
+        let d = 0; for (let k = 0; k < Math.max(a.length, b.length); k++) if (a[k] !== b[k]) d++;
+        return d <= 2 ? (w[0] === w[0].toUpperCase() ? h[0].toUpperCase() + h.slice(1).toLowerCase() : h.toLowerCase()) : w;
+      });
+    }
+    s = s.replace(/^So,?\s+(must|should|can)\b/, 'So, we $1');
+    s = s.replace(/\b(are|is)\s+to\s+(get|make|keep|cure|treat)\b/g, '$1 used to $2');
+    s = s.replace(/\bcle\b/g, 'clean').replace(/\b(clean|fresh|healthy|safe)\s+(taking|giving|making|using|keeping)\b/g, '$1 by $2');
+    return s;
+  }
   function okSentence(s) {
     const w = s.split(/\s+/);
     if (w.length < 3) return false;
+    if (!logical(s)) return false;
     if (META_RE.test(s) && w.length < 16) return false;
     const bad = w.filter(x => { if (!/^["'(“]?[A-Za-z][A-Za-z'’-]*[.,!?;:")”]*$/.test(x)) return true; const c = x.replace(/[^A-Za-z]/g, ''); return LEX && !inLex(c) && !/^[A-Z][a-z]{3,}$/.test(c); }).length;
     if (/^[a-z]/.test(s.replace(/^["“(]/, '')) ) return false;
@@ -765,13 +798,14 @@
     }
     return slides;
   }
-  const ABSTRACT = new Set('useful uses using ways thing things part parts life kind kinds type types help helps need needs make makes made give gives given provide provides keep keeps take takes also different various other others numerous friends many much very must should could would every some such like about into from with green good great small large little more most each into their there these those them they then than called call calls known able always often much lot lots everything something someone people person living everyday daily important special same together around'.split(' '));
+  const ABSTRACT = new Set('useful uses using ways thing things part parts life kind kinds type types help helps need needs make makes made give gives given provide provides keep keeps take takes also different various other others numerous friends many much very must should could would every some such like about into from with green good great small large little more most each into their there these those them they then than called call calls known able always often much lot lots everything something someone people person living everyday daily important special same together around grey gray green red blue yellow white black brown pink orange purple golden silver colour color colours colors shape size big bigger biggest tall short long round flat soft hard sweet sour bitter salty fresh dry wet warm cold cool beautiful pretty nice clean dirty healthy tasty dark bright light heavy thin thick strong weak young old new early late fast slow full empty happy sad safe careful best better first second third last next whole half both even only just really quite still again away back here below above'.split(' '));
+  const CONCRETE = new Set('plant leaf leaves root roots stem stems flower flowers seed seeds tree trees fruit fruits vegetable vegetables grain grains pulses spice spices oil oils medicine cotton jute wood timber rubber paper food water soil sun moon star stars earth sky cloud clouds rain river sea fish bird birds animal animals insect insects cow dog cat lion tiger elephant horse goat hen duck monkey bee bees butterfly ant house home school family mother father teacher doctor farmer milk bread rice wheat honey eggs egg body hand hands eye eyes ear ears nose teeth tongue skin bus train car boat aeroplane cycle bicycle road clothes shirt book pencil ball toy toys clock money coin shape shapes circle square triangle'.split(' '));
   function imageQueryFor(sents, sec, i) {
     const sc = {};
     const hw = new Set((sec.keyword || '').split(' '));
-    sents.join(' ').toLowerCase().split(/[^a-z]+/).filter(x => x.length > 3 && !STOP.has(x) && !ABSTRACT.has(x) && !/(ing|ly|ed)$/.test(x)).forEach(x => {
+    sents.join(' ').toLowerCase().split(/[^a-z]+/).filter(x => (x.length > 3 || CONCRETE.has(x)) && !STOP.has(x) && !ABSTRACT.has(x) && !/(ing|ly|ed)$/.test(x)).forEach(x => {
       const r = LEX && LEX.get(x) !== undefined ? LEX.get(x) : 20000;
-      sc[x] = (sc[x] || 0) + 1 + Math.min(2, r / 4000) + (hw.has(x) ? 0.5 : 0) + (/s$/.test(x) ? 0.3 : 0);
+      sc[x] = (sc[x] || 0) + 1 + Math.min(2, r / 4000) + (hw.has(x) ? 0.5 : 0) + (/s$/.test(x) ? 0.3 : 0) + (CONCRETE.has(x) ? 3 : 0);
     });
     const top = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
     if (!top.length) return sec.keyword || 'plants';
@@ -1143,7 +1177,7 @@ function attachSlots() {
       }
     }
     else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
-    else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: it.hint || '' }));
+    else if (s.type === 'gallery') { const hh = (s.heading || '').toLowerCase().split(/[^a-z]+/).filter(w => HINTMAP[w]).pop(); s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: hh || it.hint || '' })); }
     else if (s.type === 'photo') {
       const pg = pageImgFor(s.crop.page);
       s.slots = [{ q: '', fixed: true, cands: [], i: 0, img: cropToData(pg, { x0: s.crop.x0, x1: Math.min(pg.w, s.crop.x1), y0: s.crop.y0, y1: Math.min(pg.h, s.crop.y1) }, 1800) }];
@@ -1173,7 +1207,7 @@ async function srcWikipedia(q) {
 const DESC = {};
 const HINTMAP = { root: 'vegetable', roots: 'vegetable', stem: 'plant', stems: 'plant', leaves: 'plant', leaf: 'plant', flower: 'plant', flowers: 'plant', fruit: 'fruit', fruits: 'fruit', vegetable: 'vegetable', vegetables: 'vegetable', seed: 'grain', seeds: 'grain', grain: 'grain', grains: 'grain', pulses: 'pulse', spice: 'spice', spices: 'spice', oil: 'oil', oils: 'oil', beverage: 'drink', beverages: 'drink', drink: 'drink', drinks: 'drink', medicine: 'plant', medicines: 'plant', fibre: 'fibre', fibres: 'fibre', fiber: 'fibre', fibers: 'fibre', animal: 'animal', animals: 'animal', bird: 'bird', birds: 'bird', insect: 'insect', insects: 'insect', tree: 'tree', trees: 'tree', plant: 'plant', plants: 'plant' };
 const GOOD_DESC = /(plant|vegetable|fruit|food|herb|spice|tree|crop|flower|cereal|grain|legume|seed|drink|beverage|oil|fibre|fiber|fabric|cloth|garment|bag|animal|bird|insect|mammal|species|genus|cultivar|root|leaf|tuber|bulb|dish|ingredient|product|tool|object|vehicle)/i;
-const BAD_DESC = /(film|album|song|band|company|singer|actor|actress|politician|village|town|city|district|footballer|cricketer|novel|video game|disambiguation|television|series|magazine|brand|software|surname|given name|rapper|journal|episode|character|book|airline|ship|station|river|mountain|record label)/i;
+const BAD_DESC = /(film|album|song|band|company|singer|actor|actress|politician|musician|rapper|model|wrestler|athlete|footballer|cricketer|boxer|businessman|writer|poet|painter|born|people|ethnic|tribe|language|village|town|city|district|footballer|cricketer|novel|video game|disambiguation|television|series|magazine|brand|software|surname|given name|rapper|journal|episode|character|book|airline|ship|station|river|mountain|record label)/i;
 async function srcWikipediaExact(item, hint) {
   const h = HINTMAP[(hint || '').toLowerCase()] || '';
   const tryQ = async q => {
@@ -1199,47 +1233,58 @@ async function srcWikipediaExact(item, hint) {
   }
   return scored.sort((a, b) => b.sc - a.sc).map(x => x.u);
 }
-async function srcCommons(q) {
-  const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(q + ' filetype:bitmap')}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
-  return Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index).map(p => p.imageinfo && p.imageinfo[0]).filter(i => i && /jpe?g|png/.test(i.mime)).map(i => i.thumburl);
-}
+const PEOPLE = /\b(singer|actor|actress|musician|band|concert|album|song|rapper|celebrity|model|fashion|portrait|selfie|wedding|bride|politician|president|minister|footballer|cricketer|player|team|stadium|band|dj|festival stage|performer|performance|woman|women|man|men|girl|boy|lady|guy|people|person|face|cosplay|car|logo|brand|advert|book cover|movie|film|anime|game|screenshot|street|building|city|church|hotel|restaurant|shop|store|market stall|graffiti|tshirt|t-shirt|sticker|emoji|font|alphabet|map|flag|coat of arms|seal|chart|diagram|graph|icon set)\b/i;
 const BADWORDS = /(skull|death|dead|horror|zombie|blood|gun|weapon|war|knife|halloween|devil|demon|ghost|beer|wine|whisk|alcohol|cigar|smok|drug|sexy|nude|bikini|kiss|scary|monster|grave|coffin|bomb|fight|cocktail|tattoo|poster|logo|text|diagram|chart|map|flag|meme)/i;
-async function srcOpenverse(q, cat, need) {
+const stem = w => w.toLowerCase().replace(/(ies)$/, 'y').replace(/(ves)$/, 'f').replace(/(es|s)$/, '');
+// the words a picture MUST be about (the first word is the main thing on the slide)
+const QSKIP = /^(the|and|for|with|cartoon|clipart|illustration|kids|children|drawing|photo|picture|useful|uses|use|things|thing|ways|many|some|other|others|people|our|their|happy|good|nice|special|celebrating|dioxide)$/;
+function keyWords(q) { const all = (q || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && !QSKIP.test(w)); const noPlant = all.filter(w => !/^plants?$/.test(w)); return noPlant.length ? noPlant : all; }
+function mustWords(q) { return keyWords(q).map(stem); }
+function aboutIt(meta, q) { const m = meta.toLowerCase(), ws = mustWords(q); if (PEOPLE.test(m) || BADWORDS.test(m)) return false; if (!ws.length) return true; const st = ' ' + m.split(/[^a-z]+/).map(stem).join(' ') + ' '; return st.includes(' ' + ws[0]) || m.includes(ws[0]); }
+async function srcCommons(q, draw) {
+  const main = mustWords(q)[0] || q;
+  const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=${encodeURIComponent(q + (draw ? ' filetype:drawing' : ' filetype:bitmap'))}&prop=imageinfo&iiprop=url|mime&iiurlwidth=800`);
+  return Object.values((j.query || {}).pages || {}).sort((a, b) => a.index - b.index)
+    .filter(p => aboutIt((p.title || '').replace(/^File:/, '').replace(/[_\-.]/g, ' '), main) && !/(locator|map|flag|coat|diagram|chart|graph|symbol|logo|icon|sign|text|font|anatomy|cross section|svg sprite)/i.test(p.title || ''))
+    .map(p => p.imageinfo && p.imageinfo[0]).filter(i => i && /jpe?g|png|svg/.test(i.mime) && i.thumburl).map(i => i.thumburl);
+}
+async function srcOpenverse(q, cat, need, cartoonOnly) {
   if (openverseOff) return [];
   try {
-    const j = await getJSON(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=14&mature=false${cat ? '&category=' + cat : ''}`);
-    const words = (need || '').toLowerCase().split(/\s+/).filter(w => w.length > 2 && !/^(the|and|for|with|cartoon|clipart|illustration|kids|children)$/.test(w)).map(w => w.replace(/(es|s)$/, ''));
+    const j = await getJSON(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=20&mature=false${cat ? '&category=' + cat : ''}`);
     return (j.results || []).filter(r => {
-      const meta = ((r.title || '') + ' ' + (r.tags || []).map(t => t.name).join(' ')).toLowerCase();
-      if (BADWORDS.test(meta)) return false;
-      return !words.length || words.some(w => meta.includes(w));
+      const meta = ((r.title || '') + ' ' + (r.tags || []).map(t => t.name).join(' '));
+      if (!aboutIt(meta, need || q)) return false;
+      if (cartoonOnly && !/(cartoon|clip ?art|clipart|illustration|vector|drawing|drawn|kawaii|cute|doodle|painting|watercolor|watercolour|sketch|art)/i.test(meta)) return false;
+      return true;
     }).map(r => r.thumbnail || r.url).filter(Boolean);
   } catch (e) { if (String(e.message) === '429') openverseOff = true; return []; }
 }
+const mixLists = ls => { const out = []; for (let k = 0; k < 30; k++) ls.forEach(l => { if (l[k]) out.push(l[k]); }); return out; };
 async function webCands(q, exact, fun, hint) {
   const o = opt(), key = q + '|' + o.style + '|' + (exact ? 'x' : '') + (fun ? 'f' : '') + '|' + (hint || '');
   if (QCACHE[key]) return QCACHE[key];
-  const lists = [];
   const safe = async f => { try { return await f(); } catch (e) { return []; } };
-  // Real things (a turnip, neem, a cotton shirt) → real photos first so children recognise them.
-  // Ideas and stories → friendly illustrations first. "Mostly cartoons" / "Real photos only" override.
-  const wantFun = o.style === 'cartoon' || (o.style === 'mix' && fun && !exact);
-  if (o.style !== 'photo' && wantFun) {
-    lists.push(await safe(() => srcOpenverse(q + ' cartoon', 'illustration', q)));
-    lists.push(await safe(() => srcOpenverse(q, 'illustration', q)));
-    lists.push(await safe(() => srcOpenverse(q + ' for kids', null, q)));
-    lists.push(await safe(() => srcWikipedia(q)));
-  } else if (exact) {
-    // a named thing: only pictures that Wikipedia confirms are that thing, then labelled photos
-    lists.push(await safe(() => srcWikipediaExact(q, hint)));
-    lists.push(await safe(() => srcOpenverse(q + (HINTMAP[hint] ? ' ' + HINTMAP[hint] : ''), 'photograph', q)));
-  } else {
-    lists.push(await safe(() => srcWikipedia(q)));
-    lists.push(await safe(() => srcOpenverse(q, 'photograph', q)));
-    if (o.style !== 'photo') lists.push(await safe(() => srcOpenverse(q + ' cartoon', 'illustration', q)));
-  }
-  lists.push(await safe(() => srcCommons(q)));
-  const out = [...new Set(lists.flat())];
+  const main = mustWords(q)[0] || q, ctx = HINTMAP[hint] || (TOPICS[curTopic()] && curTopic() !== 'general' ? TOPICS[curTopic()].name.toLowerCase().split(' ')[0] : '');
+  // cartoon-style pictures: Commons drawings + Openverse illustrations, all checked to be about the slide's main word
+  const toons = async () => mixLists([
+    await safe(() => srcCommons(main + ' cartoon', true)),
+    await safe(() => srcOpenverse(q + ' cartoon', 'illustration', q, true)),
+    await safe(() => srcCommons(main, true)),
+    await safe(() => srcOpenverse(main + ' clipart', null, main, true))
+  ]);
+  // real photos: only pictures that Wikipedia confirms are this thing, then labelled photos
+  const photos = async () => mixLists([
+    await safe(() => srcWikipediaExact(exact ? q : main, hint || (ctx === 'maths' ? '' : ctx))),
+    await safe(() => srcOpenverse(q + (ctx && !exact ? ' ' + ctx : ''), 'photograph', q, false)),
+    await safe(() => srcCommons(q, false))
+  ]);
+  let out;
+  if (o.style === 'photo') out = await photos();
+  else if (o.style === 'cartoon') out = (await toons()).concat(await photos());
+  else if (exact) { const p = await photos(), t = await toons(); out = mixLists([p, t]); }   // a named thing: real one first, then a cartoon one
+  else { const t = await toons(), p = await photos(); out = mixLists([t, p]); }             // ideas and sentences: cartoon first
+  out = [...new Set(out)];
   QCACHE[key] = out;
   return out;
 }
@@ -1253,8 +1298,8 @@ async function fetchAsData(url) {
     const im = await loadImg(data);
     if (im.naturalWidth < 80 || im.naturalHeight < 80) throw new Error('tiny');
     let out = data, w = im.naturalWidth, h = im.naturalHeight;
-    if (!/^data:image\/(jpeg|png)/.test(data)) { // convert webp/gif → png for PowerPoint
-      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0); out = c.toDataURL('image/png');
+    if (!/^data:image\/jpeg/.test(data)) { // webp/gif/png drawings → white background JPEG for PowerPoint and iPhone
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const cx = c.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0); out = c.toDataURL('image/jpeg', 0.9);
     }
     return { data: out, w, h, src: url };
   };
@@ -1308,7 +1353,7 @@ async function advance(slot, step = 1) {
 /* ---- free AI cartoon pictures (Pollinations, no account needed) ---- */
 const AI = { q: [], busy: false, last: 0, done: 0, total: 0, fail: 0, off: false };
 function aiOn() { return $('#o_ai') && $('#o_ai').value === 'on' && !AI.off; }
-const TOPIC_FLAVOUR = { maths: 'with colourful numbers, counting objects and shapes', plants: 'in a sunny garden with green plants', animals: 'with cute friendly animals', space: 'in outer space with planets and stars', water: 'with blue water, rain and fish', english: 'in a happy classroom with alphabet blocks and books', body: 'showing healthy happy children', general: '' };
+const TOPIC_FLAVOUR = { maths: 'with colourful numbers, counting objects and shapes', plants: 'in a sunny garden with green plants', animals: 'with cute friendly animals', space: 'in outer space with planets and stars', water: 'with blue water, rain and fish', english: 'in a happy classroom with alphabet blocks and books', body: 'showing healthy happy children', food: 'with healthy Indian food', home: 'in a happy Indian home with family', transport: 'on a colourful road', general: '' };
 function aiPromptFor(s, slot, role) {
   const topic = curTopic(), fl = TOPIC_FLAVOUR[topic] || '';
   const style = 'cute funny cartoon illustration for 6 to 8 year old Indian school children, bright cheerful colours, simple clean shapes, friendly smiling faces, plain light background, no text, no letters, no words';
@@ -1317,7 +1362,8 @@ function aiPromptFor(s, slot, role) {
   if (role === 'end') return `Happy Indian school children cheering with stars and confetti, ${style}`;
   if (role === 'item') return `A single ${clean(slot.q)}${slot.hint && HINTMAP[slot.hint] ? ' (' + HINTMAP[slot.hint] + ')' : ''} as a cute cartoon with a happy face, centered, ${style}`;
   const sent = (s.sentences || []).slice(0, 2).join(' ');
-  return `Picture that shows: ${clean(sent)} (topic: ${clean(s.heading)}) ${fl}, ${style}`;
+  const things = keyWords(slot.q).join(' and ');
+  return `A picture of ${things || clean(s.heading)} that shows this idea: ${clean(sent)}. ${fl}, ${style}`;
 }
 function aiUrl(prompt, seed) { return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=600&seed=${seed}&model=flux&nologo=true&safe=true`; }
 async function aiGenerate(job) {
@@ -1358,7 +1404,7 @@ async function aiRun() {
     job.slot.aiLoading = true; aiStatus();
     try {
       const im = await aiGenerate(job);
-      if (job.keep && job.slot.img && !job.manual) { job.slot.hist = job.slot.hist || [job.slot.img]; if (!job.slot.hist.includes(job.slot.img)) job.slot.hist.push(job.slot.img); job.slot.hist.push(im); if (job.slot.hi == null) job.slot.hi = job.slot.hist.indexOf(job.slot.img); }
+      if (job.keep && job.slot.img && !job.manual && (job.slot.img.src === 'book' || opt().style === 'photo')) { job.slot.hist = job.slot.hist || [job.slot.img]; if (!job.slot.hist.includes(job.slot.img)) job.slot.hist.push(job.slot.img); job.slot.hist.push(im); if (job.slot.hi == null) job.slot.hi = job.slot.hist.indexOf(job.slot.img); }
       else setSlotImg(job.slot, im, job.manual);
       AI.done++; AI.fail = 0;
     } catch (e) { AI.fail++; if (job.manual) flash('The free AI picture service did not answer this time. Tap again later, or use ⤒ / 🔍 / G.'); if (AI.fail >= 4 && !AI.done) { AI.off = true; } }
@@ -1416,6 +1462,12 @@ const TOPICS = {
              panel: 'notebook', ink: '1A237E', pill: 'E03131', pillInk: 'FFFFFF', title: 'C2255C' },
   body:    { name: 'My Body & Health', words: 'body eyes ears nose tongue skin teeth tooth hands legs head healthy health food clean bath exercise sense senses doctor sick germs wash brush',
              panel: 'card', ink: '5C1A33', pill: 'D6336C', pillInk: 'FFFFFF', title: 'C2255C' },
+  food:    { name: 'Food', words: 'food foods eat eating meal meals breakfast lunch dinner rice dal roti chapati bread milk curd butter ghee egg eggs fruit fruits vegetable vegetables cook cooking kitchen tasty healthy junk sweet sweets taste hungry plate',
+             panel: 'card', ink: '5C2B0A', pill: 'F08C00', pillInk: 'FFFFFF', title: 'E8590C' },
+  home:    { name: 'My Home & Family', words: 'home house houses family mother father brother sister grandmother grandfather parents room rooms kitchen bedroom roof door window hut flat neighbour neighbours shelter live',
+             panel: 'card', ink: '3B2A5C', pill: '7048E8', pillInk: 'FFFFFF', title: '6741D9' },
+  transport: { name: 'Transport', words: 'transport bus buses car cars train trains aeroplane airplane plane ship ships boat boats cycle bicycle scooter road roads travel rickshaw auto traffic signal wheels',
+             panel: 'card', ink: '1B2A3A', pill: '1C7ED6', pillInk: 'FFFFFF', title: '1864AB' },
   general: { name: 'General', words: '', panel: 'card', ink: '1E2A4A', pill: 'E8590C', pillInk: 'FFFFFF', title: '5F3DC4' }
 };
 function detectTopic(text) {
@@ -1444,6 +1496,9 @@ function topicBg(topic, i, kind) {
   const sun = (cx, cy, r) => { circle(cx, cy, r, '#ffd43b'); x.strokeStyle = '#fcc419'; x.lineWidth = 7; x.lineCap = 'round'; for (let a = 0; a < 12; a++) { const t = a * Math.PI / 6; x.beginPath(); x.moveTo(cx + Math.cos(t) * (r + 14), cy + Math.sin(t) * (r + 14)); x.lineTo(cx + Math.cos(t) * (r + 32), cy + Math.sin(t) * (r + 32)); x.stroke(); } };
   const pal = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa'];
   const big = kind === 'title' || kind === 'end';
+  const face = (cx, cy, r) => { circle(cx - r * .32, cy - r * .12, r * .1, '#3b2a1a'); circle(cx + r * .32, cy - r * .12, r * .1, '#3b2a1a'); x.strokeStyle = '#3b2a1a'; x.lineWidth = Math.max(2, r * .08); x.beginPath(); x.arc(cx, cy + r * .08, r * .32, .15 * Math.PI, .85 * Math.PI); x.stroke(); circle(cx - r * .55, cy + r * .18, r * .12, 'rgba(255,120,120,.55)'); circle(cx + r * .55, cy + r * .18, r * .12, 'rgba(255,120,120,.55)'); };
+  const sunF = (cx, cy, r) => { sun(cx, cy, r); face(cx, cy, r); };
+  const variant = i % 3;
   if (topic === 'maths') {
     grad('#f8fbff', '#e7f1ff');
     x.strokeStyle = 'rgba(77,171,247,.22)'; x.lineWidth = 1; for (let g = 0; g < 1280; g += 32) { x.beginPath(); x.moveTo(g, 0); x.lineTo(g, 720); x.stroke(); } for (let g = 0; g < 720; g += 32) { x.beginPath(); x.moveTo(0, g); x.lineTo(1280, g); x.stroke(); }
@@ -1458,17 +1513,18 @@ function topicBg(topic, i, kind) {
     for (let g = 10, n = 0; g < 1280; g += 25, n++) { x.beginPath(); x.moveTo(g, 680); x.lineTo(g, 680 + (n % 4 === 0 ? 18 : 9)); x.stroke(); }
     x.font = 'bold 13px sans-serif'; x.fillStyle = '#7a5a00'; for (let g = 10, n = 0; g < 1280; g += 100, n++) x.fillText(String(n), g, 708);
   } else if (topic === 'plants') {
-    grad('#f1fbe9', '#d3f2c4');
+    grad(['#f1fbe9', '#eef9ff', '#fffbe8'][variant], ['#d3f2c4', '#d8f3dc', '#e9f7c9'][variant]);
+    if (variant === 0 || big) { const px = 1205, py = 640; x.fillStyle = '#e8590c'; x.beginPath(); x.moveTo(px - 34, py); x.lineTo(px + 34, py); x.lineTo(px + 24, py + 46); x.lineTo(px - 24, py + 46); x.fill(); face(px, py + 22, 22); x.strokeStyle = '#2f9e44'; x.lineWidth = 5; x.beginPath(); x.moveTo(px, py); x.lineTo(px, py - 60); x.stroke(); leaf(px, py - 40, 1, -2.4, '#40c057'); leaf(px, py - 30, 1, -.7, '#51cf66'); circle(px, py - 70, 14, '#ff6b6b'); circle(px, py - 70, 6, '#ffd43b'); }
     for (let k = 0; k < 22; k++) leaf(-10 + k * 32, 8 + Math.sin(k) * 10, 1 + rnd() * .4, 0.4 + rnd(), k % 2 ? '#51cf66' : '#37b24d');
     x.strokeStyle = '#2f9e44'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 20); for (let g = 0; g <= 1280; g += 80) x.quadraticCurveTo(g + 40, 40, g + 80, 18); x.stroke();
-    if (big) sun(1180, 120, 46);
+    if (big || variant === 1) sunF(1180, 120, big ? 46 : 34);
     x.fillStyle = '#8ce99a'; x.beginPath(); x.moveTo(0, 720); for (let g = 0; g <= 1280; g += 40) x.quadraticCurveTo(g + 20, 664 + rnd() * 12, g + 40, 684); x.lineTo(1280, 720); x.fill();
     x.fillStyle = '#40c057'; x.fillRect(0, 702, 1280, 18);
     for (let k = 0; k < 16; k++) { const fx = 25 + k * 81 + rnd() * 25, fy = 690 + rnd() * 8; x.strokeStyle = '#2f9e44'; x.lineWidth = 3; x.beginPath(); x.moveTo(fx, fy + 22); x.lineTo(fx, fy); x.stroke(); for (let pp = 0; pp < 5; pp++) { const t = pp * 1.2566; circle(fx + Math.cos(t) * 8, fy + Math.sin(t) * 8, 7, pal[(k + pp) % 6]); } circle(fx, fy, 5, '#fff3bf'); }
     // ladybird
     circle(1230, 640, 14, '#e03131'); circle(1240, 640, 6, '#222'); circle(1226, 634, 3, '#222'); circle(1224, 646, 3, '#222');
   } else if (topic === 'animals') {
-    grad('#fff4e0', '#ffe2b8');
+    grad(['#fff4e0', '#e9f7ff', '#f4fce3'][variant], ['#ffe2b8', '#cfeaff', '#d8f5a2'][variant]);
     x.fillStyle = '#b2f2bb'; x.beginPath(); x.moveTo(0, 720); x.quadraticCurveTo(320, 600, 640, 690); x.quadraticCurveTo(960, 600, 1280, 680); x.lineTo(1280, 720); x.fill();
     x.fillStyle = '#69db7c'; x.fillRect(0, 700, 1280, 20);
     const tree = (tx, s2) => { x.fillStyle = '#8d5524'; x.fillRect(tx - 9 * s2, 560, 18 * s2, 150); circle(tx, 540, 70 * s2, '#40c057'); circle(tx - 45 * s2, 575, 45 * s2, '#37b24d'); circle(tx + 45 * s2, 575, 45 * s2, '#2f9e44'); };
@@ -1476,7 +1532,7 @@ function topicBg(topic, i, kind) {
     const paw = (cx, cy, r, col) => { circle(cx, cy, r, col); [[-1.1, -1.2], [-.4, -1.7], [.4, -1.7], [1.1, -1.2]].forEach(([dx, dy]) => circle(cx + dx * r, cy + dy * r, r * .4, col)); };
     for (let k = 0; k < 10; k++) paw(k % 2 ? 1200 - rnd() * 30 : 80 + rnd() * 30, 80 + k * 42, 10, 'rgba(140,90,40,.35)');
     for (let k = 0; k < 6; k++) paw(300 + k * 130, 30 + (k % 2) * 18, 9, 'rgba(140,90,40,.3)');
-    if (big) sun(1120, 110, 42);
+    if (big || variant === 2) sunF(1120, 110, big ? 42 : 32);
   } else if (topic === 'space') {
     grad('#0b1438', '#1b2a6b');
     for (let k = 0; k < 160; k++) circle(rnd() * 1280, rnd() * 720, rnd() * 1.8 + .3, `rgba(255,255,255,${.4 + rnd() * .6})`);
@@ -1508,15 +1564,47 @@ function topicBg(topic, i, kind) {
     const heart = (hx, hy, s2, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(hx, hy + 8 * s2); x.bezierCurveTo(hx - 22 * s2, hy - 10 * s2, hx - 8 * s2, hy - 26 * s2, hx, hy - 12 * s2); x.bezierCurveTo(hx + 8 * s2, hy - 26 * s2, hx + 22 * s2, hy - 10 * s2, hx, hy + 8 * s2); x.fill(); };
     for (let k = 0; k < 12; k++) heart(k % 2 ? 1225 - rnd() * 40 : 50 + rnd() * 40, 80 + (k >> 1) * 100, 1 + rnd() * .5, pal[k % 6]);
     circle(640, 760, 160, 'rgba(255,255,255,.5)'); cloud(80, 40, 1);
-    if (big) sun(1170, 110, 42);
+    if (big) sunF(1170, 110, 42);
     x.fillStyle = '#ffc9de'; x.fillRect(0, 700, 1280, 20);
+  } else if (topic === 'food') {
+    grad(['#fff9db', '#fff4e6', '#fff0f6'][variant], ['#ffe8cc', '#ffd8a8', '#ffdeeb'][variant]);
+    // checked table cloth at the bottom
+    for (let gx = 0; gx < 1280; gx += 40) for (let gy = 670; gy < 720; gy += 25) { x.fillStyle = ((gx / 40 + (gy - 670) / 25) % 2) ? '#ff8787' : '#fff5f5'; x.fillRect(gx, gy, 40, 25); }
+    const apple = (ax, ay, r) => { circle(ax, ay, r, '#fa5252'); x.strokeStyle = '#5c3d1e'; x.lineWidth = 4; x.beginPath(); x.moveTo(ax, ay - r); x.lineTo(ax + 4, ay - r - 14); x.stroke(); leaf(ax + 4, ay - r - 10, .5, -.4, '#40c057'); face(ax, ay + 2, r * .8); };
+    const banana = (bx, by) => { x.strokeStyle = '#fcc419'; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); x.arc(bx, by - 40, 40, .2 * Math.PI, .8 * Math.PI); x.stroke(); };
+    const carrot = (cx2, cy2) => { x.fillStyle = '#fd7e14'; x.beginPath(); x.moveTo(cx2 - 12, cy2); x.lineTo(cx2 + 12, cy2); x.lineTo(cx2, cy2 + 60); x.fill(); leaf(cx2, cy2, .6, -1.9, '#40c057'); leaf(cx2, cy2, .6, -1.2, '#51cf66'); };
+    for (let k = 0; k < 6; k++) { const yy = 110 + k * 95; if (k % 3 === 0) apple(k % 2 ? 1235 : 45, yy, 22); else if (k % 3 === 1) banana(k % 2 ? 1235 : 45, yy + 20); else carrot(k % 2 ? 1235 : 45, yy - 20); }
+    for (let k = 0; k < 6; k++) { const yy = 160 + k * 95; if ((k + 1) % 3 === 0) apple(k % 2 ? 45 : 1235, yy, 18); }
+    if (big) { circle(1150, 120, 60, '#fff'); circle(1150, 120, 48, '#ffe066'); face(1150, 120, 44); }
+  } else if (topic === 'home') {
+    grad(['#f3f0ff', '#e7f5ff', '#fff9db'][variant], ['#e5dbff', '#d0ebff', '#ffec99'][variant]);
+    cloud(80, 48, 1); cloud(1150, 44, .9);
+    x.fillStyle = '#8ce99a'; x.fillRect(0, 690, 1280, 30);
+    const house = (hx, hy, s2, wall, roof) => { x.fillStyle = wall; x.fillRect(hx - 40 * s2, hy - 50 * s2, 80 * s2, 50 * s2); x.fillStyle = roof; x.beginPath(); x.moveTo(hx - 50 * s2, hy - 50 * s2); x.lineTo(hx, hy - 90 * s2); x.lineTo(hx + 50 * s2, hy - 50 * s2); x.fill(); x.fillStyle = '#8d5524'; x.fillRect(hx - 10 * s2, hy - 28 * s2, 20 * s2, 28 * s2); x.fillStyle = '#a5d8ff'; x.fillRect(hx - 32 * s2, hy - 42 * s2, 16 * s2, 14 * s2); x.fillRect(hx + 16 * s2, hy - 42 * s2, 16 * s2, 14 * s2); };
+    house(60, 700, 1, '#ffe066', '#e03131'); house(1220, 700, 1, '#b2f2bb', '#7048e8');
+    const heart = (hx, hy, s2, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(hx, hy + 8 * s2); x.bezierCurveTo(hx - 22 * s2, hy - 10 * s2, hx - 8 * s2, hy - 26 * s2, hx, hy - 12 * s2); x.bezierCurveTo(hx + 8 * s2, hy - 26 * s2, hx + 22 * s2, hy - 10 * s2, hx, hy + 8 * s2); x.fill(); };
+    for (let k = 0; k < 8; k++) heart(k % 2 ? 1235 - rnd() * 30 : 45 + rnd() * 30, 150 + (k >> 1) * 110, 1, pal[k % 6]);
+    if (big) sunF(1150, 110, 40);
+  } else if (topic === 'transport') {
+    grad(['#e7f5ff', '#f8f9fa', '#fff9db'][variant], ['#d0ebff', '#dee2e6', '#ffe8cc'][variant]);
+    cloud(80, 48, 1); cloud(1150, 44, .9);
+    x.fillStyle = '#495057'; x.fillRect(0, 676, 1280, 44); x.fillStyle = '#fff'; for (let gx = 20; gx < 1280; gx += 90) x.fillRect(gx, 696, 50, 5);
+    const wheel = (wx, wy) => { circle(wx, wy, 11, '#212529'); circle(wx, wy, 4, '#adb5bd'); };
+    const bus = (bx, by, col) => { x.fillStyle = col; x.fillRect(bx, by - 46, 120, 40); x.fillStyle = '#d0ebff'; for (let k = 0; k < 4; k++) x.fillRect(bx + 8 + k * 27, by - 40, 20, 14); wheel(bx + 24, by - 4); wheel(bx + 96, by - 4); };
+    const car = (cx2, cy2, col) => { x.fillStyle = col; x.fillRect(cx2, cy2 - 26, 80, 20); x.beginPath(); x.moveTo(cx2 + 16, cy2 - 26); x.lineTo(cx2 + 28, cy2 - 42); x.lineTo(cx2 + 58, cy2 - 42); x.lineTo(cx2 + 68, cy2 - 26); x.fill(); wheel(cx2 + 18, cy2 - 4); wheel(cx2 + 62, cy2 - 4); };
+    bus(30 + variant * 40, 690, '#fab005'); car(1120 - variant * 30, 690, '#e03131');
+    // traffic light on the side
+    x.fillStyle = '#343a40'; x.fillRect(1238, 200, 30, 84); x.fillRect(1249, 284, 8, 90); circle(1253, 216, 9, '#fa5252'); circle(1253, 242, 9, '#fcc419'); circle(1253, 268, 9, '#51cf66');
+    // aeroplane
+    x.save(); x.translate(110, 160); x.fillStyle = '#ff922b'; x.beginPath(); x.ellipse(0, 0, 50, 11, 0, 0, 7); x.fill(); x.fillStyle = '#4dabf7'; x.beginPath(); x.moveTo(-6, 0); x.lineTo(-24, -34); x.lineTo(6, 0); x.fill(); x.beginPath(); x.moveTo(-6, 0); x.lineTo(-24, 30); x.lineTo(6, 0); x.fill(); x.beginPath(); x.moveTo(-44, 0); x.lineTo(-54, -18); x.lineTo(-36, 0); x.fill(); x.restore();
+    if (big) sunF(1150, 110, 40);
   } else {
     // general cheerful
     const P = [['#e6f6ff', '#c7e9ff'], ['#ecfbe8', '#cdf0c4'], ['#fff9db', '#ffec99'], ['#fff0f3', '#ffd6e0'], ['#f3f0ff', '#e0d7ff']][i % 5];
     grad(P[0], P[1]);
     x.globalAlpha = .18; for (let yy = 20; yy < 660; yy += 46) for (let xx = (yy / 46 % 2) * 23 + 10; xx < 1280; xx += 46) circle(xx, yy, 5, '#fff'); x.globalAlpha = 1;
-    cloud(70, 48, 1.1); cloud(1170, 40, .9);
-    if (big) { sun(1205, 95, 46); pal.forEach((col, j) => { x.strokeStyle = col; x.lineWidth = 14; x.beginPath(); x.arc(150, 760, 300 - j * 14, Math.PI * 1.08, Math.PI * 1.62); x.stroke(); }); }
+    cloud(70, 48, 1.1); cloud(1170, 40, .9); if (variant === 2) face(96, 50, 30);
+    if (big) { sunF(1205, 95, 46); pal.forEach((col, j) => { x.strokeStyle = col; x.lineWidth = 14; x.beginPath(); x.arc(150, 760, 300 - j * 14, Math.PI * 1.08, Math.PI * 1.62); x.stroke(); }); }
     for (let k = 0; k < 9; k++) star(k % 2 ? 1240 - rnd() * 40 : 20 + rnd() * 40, 150 + rnd() * 420, 7 + rnd() * 7, pal[k % 6]);
     x.fillStyle = '#8ce99a'; x.beginPath(); x.moveTo(0, 720); for (let g = 0; g <= 1280; g += 40) x.quadraticCurveTo(g + 20, 668 + rnd() * 10, g + 40, 686); x.lineTo(1280, 720); x.fill(); x.fillStyle = '#51cf66'; x.fillRect(0, 700, 1280, 20);
   }
