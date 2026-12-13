@@ -52,6 +52,7 @@
   .el.txt{outline:none;white-space:pre-wrap;line-height:1.15}
   .el.txt:focus{outline:2px dashed #ffeb3b}
   .el.img{display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .el.img:hover{z-index:5}
   .el.img img{max-width:100%;max-height:100%;display:block}
   .el.img .ph{color:#fff;font-size:2.2cqw;text-align:center;opacity:.8;border:1px dashed rgba(255,255,255,.6);width:100%;height:100%;display:flex;align-items:center;justify-content:center}
   .el.img:hover::after{content:"↻ next picture";position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 6px;border-radius:4px}
@@ -1132,7 +1133,14 @@ function attachSlots() {
     else if (s.type === 'text') {
       const bp = bookPicFor(s);
       s.slots = [Object.assign(newSlot(s.images[0].q, null), { fun: true, bookPic: aiOn() ? null : bp })];
-      if (bp && aiOn()) { try { s.slots.push({ fixed: true, inset: true, img: cropToData(pageImgFor(bp.page), bp) }); } catch (e) {} }
+      if (bp && aiOn()) {
+        try {
+          const first = cropToData(pageImgFor(bp.page), bp);
+          const v = S.pagesView[bp.page] || {};
+          const others = (v.blobs || []).filter(b => !(b.x0 === bp.x0 && b.y0 === bp.y0) && (b.x1 - b.x0) * (b.y1 - b.y0) > (v.w || 1) * (v.h || 1) * 0.008).map(b => Object.assign({ page: bp.page }, b));
+          s.slots.push(Object.assign(newSlot(s.images[0].q, null), { inset: true, img: first, hist: [first], hi: 0, bookList: others, cands: null, i: -1 }));
+        } catch (e) {}
+      }
     }
     else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
     else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: it.hint || '' }));
@@ -1255,6 +1263,7 @@ async function fetchAsData(url) {
 }
 async function buildCands(slot) {
   const o = opt();
+  if (slot.bookList) { const web2 = o.src !== 'pages' && slot.q ? (await webCands(slot.q, false, false, '')).map(u => ({ url: u })) : []; return [...slot.bookList.map(b => ({ bookPic: b })), ...web2]; }
   const book = slot.seg && S.an ? { book: true } : slot.bookPic ? { bookPic: slot.bookPic } : null;
   let web = [];
   if (o.src !== 'pages' && slot.q) web = (await webCands(slot.q, !!slot.exact, !!slot.fun, slot.hint || '')).map(u => ({ url: u }));
@@ -1287,7 +1296,7 @@ async function advance(slot, step = 1) {
     if (c.failed) continue;
     if (c.url && USED.has(c.url) && t < n - 1 && step === 1 && !slot.img) continue;
     try {
-      const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(slot.bookPic.page != null ? slot.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
+      const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
       setSlotImg(slot, im); if (c.url) USED.add(c.url);
       break;
@@ -1636,7 +1645,7 @@ function layoutKids(s, k, si) {
       txt(tb[0] + 0.35, tb[1] + 0.25, tb[2] - 0.7, tb[3] - 0.5, body.map(t => ({ t, fs, color: DARK, font: F, align: v >= 2 ? 'center' : 'left' })), { bind: 'sentences', valign: 'middle' });
     }
     if (ib && mainSlot) img(ib[0], ib[1], ib[2], ib[3], mainSlot);
-    if (ib && insetSlot && insetSlot.img && mainSlot && mainSlot.img) {   // the book's own picture as a small photo in the corner
+    if (ib && insetSlot && insetSlot.img && !insetSlot.hidden && mainSlot && mainSlot.img) {   // the book's own picture as a small photo in the corner
       const iw = ib[2] * 0.4, ih = ib[3] * 0.4, ix = v === 1 ? ib[0] - 0.15 : ib[0] + ib[2] - iw + 0.15, iy = ib[1] + ib[3] - ih + 0.25;
       img(ix, iy, iw, ih, insetSlot);
     }
@@ -1800,6 +1809,7 @@ function renderAll() {
           const role = s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : s.type === 'gallery' ? 'item' : 'text';
           const nextPic = async () => {
             if (slotStep(slot, 1)) { renderAll(); return; }
+            if (slot.inset) { d.style.opacity = .5; await advance(slot); slot.locked = true; renderAll(); return; }   // small picture: next book / internet picture
             if (aiOn()) { slot.locked = true; aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ Making a new picture… (about 15–30 seconds)'); renderAll(); return; }
             d.style.opacity = .5; await advance(slot); slot.locked = true; renderAll();
           };
@@ -1820,7 +1830,9 @@ function renderAll() {
           ai.onclick = () => { slot.locked = true; AI.off = false; aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ Making a new picture… (about 15–30 seconds)'); renderAll(); };
           const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = slot.hist && slot.hist.length > 1 ? ((slot.hi == null ? slot.hist.length - 1 : slot.hi) + 1) + '/' + slot.hist.length : '';
           if (slot.hist && slot.hist.length > 1) tools.append(bk, cnt, fw); else tools.append(fw);
-          tools.append(ai, up, sq, gg); d.appendChild(tools);
+          if (slot.inset) { tools.innerHTML = ''; if (slot.hist && slot.hist.length > 1) tools.append(bk, cnt); tools.append(fw, ai); } else tools.append(ai, up, sq, gg);
+          if (slot.inset) { const rm = document.createElement('span'); rm.textContent = '✕'; rm.title = 'Remove this small picture'; rm.onclick = () => { slot.hidden = true; renderAll(); }; tools.append(rm); }
+          d.appendChild(tools);
         }
       }
       sl.appendChild(d);
