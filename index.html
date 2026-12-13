@@ -56,10 +56,29 @@
   .el.img:hover::after{content:"↻ next picture";position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 6px;border-radius:4px}
   .imgtools{position:absolute;top:3px;left:3px;display:none;gap:3px}
   .el.img:hover .imgtools{display:flex}
+  .aiload{position:absolute;bottom:4px;left:4px;background:#7048e8;color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 7px;border-radius:9px}
+  .imgtools .cnt{background:rgba(255,255,255,.85);color:#222}
   .imgtools span{background:rgba(0,0,0,.65);color:#fff;font:600 11px "Segoe UI",sans-serif;padding:2px 6px;border-radius:4px;cursor:pointer}
   .note{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
   .err{color:#c62828}
   footer{max-width:1180px;margin:0 auto;padding:0 18px 30px;color:var(--muted);font-size:12px}
+  .tabs{max-width:1180px;margin:12px auto 0;padding:0 18px;display:flex;gap:8px}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:10px 10px 0 0;padding:10px 18px;font-size:15px;font-weight:600;cursor:pointer;color:var(--muted)}
+  .tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .qcard{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:#fbfdff}
+  .qcard.off{opacity:.55}
+  .qhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .qname{color:var(--muted);font-size:13px}
+  .qfound{background:#e6fcf5;color:#087f5b;border-radius:9px;padding:1px 7px;font-size:11px;font-weight:600}
+  .qctl{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+  .qctl input[type=number]{width:48px;padding:4px;border:1px solid var(--line);border-radius:6px}
+  .qb{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer}
+  .qinstr{width:100%;margin:8px 0 6px;padding:7px;border:1px solid var(--line);border-radius:7px;font-weight:600;font-size:14px}
+  .qitems{width:100%;padding:7px;border:1px solid var(--line);border-radius:7px;font:14px/1.45 "Segoe UI",Arial,sans-serif}
+  .qans{font-size:12px;color:#5c6b85;margin-top:4px}
+  .qtotal{font-weight:700;padding:6px 12px;border-radius:8px}
+  .qtotal.ok{background:#e6fcf5;color:#087f5b}.qtotal.bad{background:#fff4e6;color:#d9480f}
+  @media (max-width:600px){ .qctl{margin-left:0} .tab{flex:1;padding:10px 6px;font-size:14px} }
   @media (hover:none){ .imgtools{display:flex} .el.img:hover::after{content:none} .imgtools span{font-size:13px;padding:4px 7px;line-height:1} .imgtools .lbl{display:none} }
   @media (max-width:600px){
     header{padding:14px 16px} header h1{font-size:20px} header p{font-size:13px}
@@ -76,7 +95,9 @@
   <h1>For Mariyam <span style="font-weight:400;font-size:.7em;opacity:.9">· made for qalbi ❤️</span></h1>
   <p>Lesson photos → school PPT. Upload the textbook pages; it reads the text, keeps what helps students understand, finds pictures and builds the slides in your school's format.</p>
 </header>
+<nav class="tabs"><button id="tab_ppt" class="tab on">📊 Lesson → PPT</button><button id="tab_qp" class="tab">📝 Question Paper</button></nav>
 <main>
+<div id="tabPPT">
   <section class="card">
     <div id="drop">
       <div class="btns">
@@ -97,6 +118,10 @@
         <div><label>Lesson title</label><input type="text" id="o_title" placeholder="auto-detected from the first page"></div>
         <div><label>Pictures from</label>
           <select id="o_src"><option value="auto">Internet first, then my book pages</option><option value="book">My book pages first, then internet</option><option value="web">Internet only</option><option value="pages">My book pages only</option></select></div>
+        <div><label>Lesson theme (design)</label>
+          <select id="o_topic"><option value="auto" selected>Auto-detect from the lesson</option><option value="maths">Maths (chalkboard, numbers)</option><option value="plants">Plants (garden)</option><option value="animals">Animals (jungle)</option><option value="space">Sun, Moon &amp; Space</option><option value="water">Water (sea, rain)</option><option value="english">English (ABC blocks, notebook)</option><option value="body">My Body &amp; Health</option><option value="general">General (rainbow)</option></select></div>
+        <div><label>Fun cartoon pictures made by free AI</label>
+          <select id="o_ai"><option value="on" selected>On – make cartoons from the lesson (slower)</option><option value="off">Off</option></select></div>
         <div><label>Picture style</label>
           <select id="o_style"><option value="mix" selected>Mixed: real photos of things + fun pictures for ideas</option><option value="cartoon">Mostly cartoons / illustrations</option><option value="photo">Real photos only</option></select></div>
         <div><label>OCR accuracy</label>
@@ -128,15 +153,56 @@
       <button id="shareBtn" class="big alt" hidden>📤 Share PPT</button>
       <span id="summary"></span>
     </div>
-    <p class="note" id="noteP">Preview below. Click any text to correct it. Click a picture for the next one; hover a picture for “⤒ my picture”, “🔍 search” or “G Google” (copy an image in Google, come back, press Ctrl+V). Then download.</p>
+    <div id="aiStatus" class="hint" style="margin-top:6px"></div>
+    <p class="note" id="noteP">Preview below. Click any text to correct it. Click a picture for a new one; hover it for ◀ ▶ (go back to an earlier picture), “✨ new AI”, “⤒ my picture”, “🔍 search” or “G Google”. Fun cartoon pictures keep arriving in the background – you can download any time.</p>
     <div id="slides"></div>
   </section>
+</div>
+<div id="tabQP" hidden>
+  <section class="card">
+    <div class="btns">
+      <button id="qp_upload" class="big">🖼️ Upload lesson / paper photos</button>
+      <button id="qp_blank" class="big alt">✏️ Make a paper without photos</button>
+    </div>
+    <p class="hint">Upload the lesson pages or old question papers. The tool reads them, finds the subject and the kinds of questions, and makes a new paper in your school's format with an answer key.</p>
+    <input type="file" id="qp_file" multiple accept="image/*" hidden>
+    <div class="grid">
+      <div><label>School name</label><input type="text" id="qp_school" value="CHAVARA PUBLIC SCHOOL, SHAHADA"></div>
+      <div><label>Exam</label><input type="text" id="qp_exam" value="SEMESTER – II (2026-27)"></div>
+      <div><label>Subject</label><select id="qp_subj"><option value="auto">Auto-detect from photos</option><option value="maths">Maths</option><option value="english">English Grammar</option><option value="evs">EVS</option></select></div>
+      <div><label>Class</label><input type="text" id="qp_class" value="1st ____"></div>
+      <div><label>Time</label><input type="text" id="qp_time" value="2 hrs"></div>
+      <div><label>Total marks</label><input type="text" id="qp_marks" value="40"></div>
+      <div><label>Date</label><input type="text" id="qp_date" value="___/___/2026"></div>
+      <div><label>Maths: numbers up to</label><input type="text" id="qp_max" value="100"></div>
+    </div>
+  </section>
+  <section class="card" id="qp_prog" hidden>
+    <div class="barw" style="height:12px;background:#e6ebf2;border-radius:6px;overflow:hidden"><div id="qp_bar" style="height:100%;width:0;background:linear-gradient(90deg,#1565c0,#42a5f5)"></div></div>
+    <div id="qp_status" class="hint">Starting…</div>
+  </section>
+  <section class="card" id="qp_edit" hidden>
+    <div class="topbar">
+      <button id="qp_dl" class="big green">⬇ Download PDF</button>
+      <button id="qp_share" class="big alt" hidden>📤 Share PDF</button>
+      <button id="qp_prev" class="small">👁 Preview</button>
+      <a id="qp_open" class="small" target="_blank" hidden>Open full PDF</a>
+      <label class="chk"><input type="checkbox" id="qp_key" checked> Add answer key page</label>
+      <span id="qp_total" class="qtotal"></span>
+    </div>
+    <p class="note">Tick or untick questions, change marks, mark a question as optional (“attempt any …”), press 🔄 for new numbers or words, edit any line, or add more questions. Lines are one item each.</p>
+    <div class="topbar" style="margin-bottom:8px"><select id="qp_add" style="max-width:340px"></select> <button id="qp_auto" class="small">↺ Rebuild paper</button> <button id="qp_all" class="small">🔄 New numbers everywhere</button></div>
+    <div id="qp_list"></div>
+    <iframe id="qp_frame" hidden style="width:100%;height:80vh;border:1px solid #dfe5ee;border-radius:8px;margin-top:12px"></iframe>
+  </section>
+</div>
 </main>
 <footer>For Mariyam · made with love for qalbi ❤️ · Runs fully in your browser (computer or phone). Text reading uses free open-source OCR (Tesseract); no paid AI. Needs an internet connection for the first load and for pictures.</footer>
 
 <script>window.LIB = Object.assign({
   tess: "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
   pptx: "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js",
+  jspdf: "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
   tessOpts: {}
 }, window.LIB || {});</script>
 <script>
@@ -967,6 +1033,8 @@ async function rebuild(fresh) {
   if (!S.order) S.order = an.order.slice();
   else an.order = pages.map((p, i) => i);
   S.an = an; S.pagesView = pages;
+  S.topic = detectTopic(S.pages.map(p => (p.lines || []).map(l => l.words.map(w => w.t).join(' ')).join(' ')).join(' ') + ' ' + (S.titleFix || an.title || ''));
+  { const o2 = $('#o_topic'); if (o2 && o2.options[0]) o2.options[0].text = 'Auto-detect (found: ' + TOPICS[S.topic].name + ')'; }
   if (fresh && !o.title && an.title) $('#o_title').placeholder = 'auto: ' + an.title;
   if (fresh && !o.lessonNo && an.lessonNo) $('#o_lno').placeholder = 'auto: ' + an.lessonNo;
   S.slides = LessonEngine.planSlides(an, { title: o.title || an.title || 'My Lesson', lessonNo: o.lessonNo, maxSentences: o.per, maxWords: o.per * 16, recap: o.recap, exercises: o.exercises });
@@ -985,6 +1053,7 @@ async function rebuild(fresh) {
   await resolveAll();
   improveGalleryHeadings();
   setProgress(1, 'Done. Check the preview, then click “Download PPT”.');
+  AI.q = []; queueAllAI();
   renderAll();
 }
 
@@ -1050,7 +1119,11 @@ function captionCrop(seg) {
 function attachSlots() {
   for (const s of S.slides) {
     if (s.type === 'title') s.slots = s.images.map((i, j) => Object.assign(newSlot(i.q, null), { fun: j === 0, exact: j === 1 }));
-    else if (s.type === 'text') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true, bookPic: bookPicFor(s) }));
+    else if (s.type === 'text') {
+      const bp = bookPicFor(s);
+      s.slots = [Object.assign(newSlot(s.images[0].q, null), { fun: true, bookPic: aiOn() ? null : bp })];
+      if (bp && aiOn()) { try { s.slots.push({ fixed: true, inset: true, img: cropToData(pageImgFor(bp.page), bp) }); } catch (e) {} }
+    }
     else if (s.type === 'end') s.slots = s.images.map(i => Object.assign(newSlot(i.q, null), { fun: true }));
     else if (s.type === 'gallery') s.slots = s.items.map(it => Object.assign(newSlot(it.q, it.seg), { exact: true, hint: it.hint || '' }));
     else if (s.type === 'photo') {
@@ -1181,6 +1254,18 @@ async function buildCands(slot) {
   if (book && book.bookPic) return [book, ...web];   // the book's own picture for this text matches it best
   return book ? [...web.slice(0, 3), book, ...web.slice(3)] : web;
 }
+function setSlotImg(slot, im, manual) {
+  slot.hist = slot.hist || [];
+  if (slot.img && !slot.hist.includes(slot.img)) slot.hist.push(slot.img);
+  slot.hist.push(im); slot.hi = slot.hist.length - 1; slot.img = im;
+  if (manual) slot.locked = true;
+}
+function slotStep(slot, d) {
+  if (!slot.hist || !slot.hist.length) return false;
+  const n = (slot.hi == null ? slot.hist.length - 1 : slot.hi) + d;
+  if (n < 0 || n >= slot.hist.length) return false;
+  slot.hi = n; slot.img = slot.hist[n]; slot.locked = true; return true;
+}
 async function advance(slot, step = 1) {
   if (slot.fixed) return;
   slot.loading = true;
@@ -1194,11 +1279,81 @@ async function advance(slot, step = 1) {
     try {
       const im = c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(slot.bookPic.page != null ? slot.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
-      slot.img = im; if (c.url) USED.add(c.url);
+      setSlotImg(slot, im); if (c.url) USED.add(c.url);
       break;
     } catch (e) { c.failed = true; }
   }
   slot.loading = false;
+}
+/* ---- free AI cartoon pictures (Pollinations, no account needed) ---- */
+const AI = { q: [], busy: false, last: 0, done: 0, total: 0, fail: 0, off: false };
+function aiOn() { return $('#o_ai') && $('#o_ai').value === 'on' && !AI.off; }
+const TOPIC_FLAVOUR = { maths: 'with colourful numbers, counting objects and shapes', plants: 'in a sunny garden with green plants', animals: 'with cute friendly animals', space: 'in outer space with planets and stars', water: 'with blue water, rain and fish', english: 'in a happy classroom with alphabet blocks and books', body: 'showing healthy happy children', general: '' };
+function aiPromptFor(s, slot, role) {
+  const topic = curTopic(), fl = TOPIC_FLAVOUR[topic] || '';
+  const style = 'cute funny cartoon illustration for 6 to 8 year old Indian school children, bright cheerful colours, simple clean shapes, friendly smiling faces, plain light background, no text, no letters, no words';
+  const clean = t => (t || '').replace(/["“”‘’]/g, '').replace(/\s+/g, ' ').split(' ').slice(0, 24).join(' ');
+  if (role === 'title') return `Cover picture about "${clean(s.title.replace(/^L\.No\s*\d+\s*/i, ''))}" ${fl}, ${style}`;
+  if (role === 'end') return `Happy Indian school children cheering with stars and confetti, ${style}`;
+  if (role === 'item') return `A single ${clean(slot.q)}${slot.hint && HINTMAP[slot.hint] ? ' (' + HINTMAP[slot.hint] + ')' : ''} as a cute cartoon with a happy face, centered, ${style}`;
+  const sent = (s.sentences || []).slice(0, 2).join(' ');
+  return `Picture that shows: ${clean(sent)} (topic: ${clean(s.heading)}) ${fl}, ${style}`;
+}
+function aiUrl(prompt, seed) { return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=800&height=600&seed=${seed}&model=flux&nologo=true&safe=true`; }
+async function aiGenerate(job) {
+  const slot = job.slot;
+  for (let tries = 0; tries < 3; tries++) {
+    const wait = 15500 - (Date.now() - AI.last); if (wait > 0) await sleep(wait);
+    AI.last = Date.now();
+    slot.aiSeed = (slot.aiSeed || Math.floor(Math.random() * 90000) + 1000) + 1;
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 120000);
+      const r = await fetch(aiUrl(job.prompt, slot.aiSeed), { mode: 'cors', signal: ctl.signal }); clearTimeout(tm);
+      if (r.status === 429) { await sleep(20000); continue; }
+      if (!r.ok) throw new Error(r.status);
+      const b = await r.blob(); if (!/^image\//.test(b.type)) throw new Error('type');
+      const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+      const im0 = await loadImg(data);
+      let d2 = data; if (!/^data:image\/(jpeg|png)/.test(data)) { const c = document.createElement('canvas'); c.width = im0.naturalWidth; c.height = im0.naturalHeight; c.getContext('2d').drawImage(im0, 0, 0); d2 = c.toDataURL('image/jpeg', 0.9); }
+      return { data: d2, w: im0.naturalWidth, h: im0.naturalHeight, src: 'ai' };
+    } catch (e) { if (tries === 2) throw e; }
+  }
+  throw new Error('busy');
+}
+function aiQueue(s, slot, role, opts = {}) { AI.q[opts.front ? 'unshift' : 'push']({ s, slot, role, prompt: aiPromptFor(s, slot, role), keep: !!opts.keep, manual: !!opts.manual }); AI.total++; aiRun(); }
+function aiStatus() {
+  const el = $('#aiStatus'); if (!el) return;
+  if (AI.off) { el.textContent = 'Free AI pictures are not available right now; the other pictures are kept.'; return; }
+  const left = AI.q.length + (AI.busy ? 1 : 0);
+  el.textContent = left ? `✨ Making fun cartoon pictures: ${AI.done} ready, ${left} to go (about ${Math.ceil(left * 17 / 60)} min). You can download any time.` : (AI.done ? `✨ ${AI.done} cartoon pictures made. Tap a picture for a new one, or ◀ ▶ to go back and forward.` : '');
+}
+async function aiRun() {
+  if (AI.busy) return; AI.busy = true; aiStatus();
+  while (AI.q.length && !AI.off) {
+    const job = AI.q.shift();
+    if (job.slot.locked && !job.manual) { aiStatus(); continue; }
+    job.slot.aiLoading = true; aiStatus();
+    try {
+      const im = await aiGenerate(job);
+      if (job.keep && job.slot.img && !job.manual) { job.slot.hist = job.slot.hist || [job.slot.img]; if (!job.slot.hist.includes(job.slot.img)) job.slot.hist.push(job.slot.img); job.slot.hist.push(im); if (job.slot.hi == null) job.slot.hi = job.slot.hist.indexOf(job.slot.img); }
+      else setSlotImg(job.slot, im, job.manual);
+      AI.done++; AI.fail = 0;
+    } catch (e) { AI.fail++; if (AI.fail >= 4 && !AI.done) { AI.off = true; } }
+    job.slot.aiLoading = false;
+    renderAll(); aiStatus();
+  }
+  AI.busy = false; aiStatus();
+}
+function queueAllAI() {
+  if (!aiOn()) return;
+  const order = [];
+  S.slides.forEach(s => {
+    if (s.type === 'title' && s.slots[0]) order.push([0, s, s.slots[0], 'title']);
+    if ((s.type === 'text') && s.slots[0]) order.push([1, s, s.slots[0], 'text']);
+    if (s.type === 'end' && s.slots[0]) order.push([2, s, s.slots[0], 'end']);
+    if (s.type === 'gallery') s.slots.forEach(sl => order.push([3, s, sl, 'item']));
+  });
+  order.sort((a, b) => a[0] - b[0]).forEach(([p, s, sl, role]) => aiQueue(s, sl, role, { keep: role === 'item' }));
 }
 async function resolveAll() {
   const slots = S.slides.flatMap(s => s.slots || []).filter(s => !s.fixed && !s.img);
@@ -1221,6 +1376,164 @@ const THEMES = {
   circuit: { bgTitle: () => BG.A1, bg: () => BG.A2, title: 'FF0000', text: 'FFFFFF', head: 'FFE14D', label: 'FFE14D', font: 'Bahnschrift', titleFont: 'Bahnschrift', caps: true, italic: true, bold: true, shadow: true, frame: 'card' },
   teal: { bgTitle: () => BG.B, bg: () => BG.B, title: 'FFFFFF', text: 'FFFFFF', head: 'FFD966', label: 'FFFFFF', font: 'Calibri', titleFont: 'Algerian', caps: false, italic: false, bold: false, shadow: false, frame: 'black', dropCap: true, tab: true }
 };
+
+/* ---- lesson topic → its own design ---- */
+const TOPICS = {
+  maths:   { name: 'Maths', words: 'number numbers add addition subtract subtraction plus minus equal tens ones digit digits count counting sum total more less shape shapes circle square triangle rectangle measure length weight heavy light capacity abacus pattern before after between bigger smaller greatest smallest place value half double money rupees clock time',
+             panel: 'board', ink: 'FFFFFF', pill: 'FFD43B', pillInk: '2B2B2B', title: '1864AB' },
+  plants:  { name: 'Plants', words: 'plant plants leaf leaves root roots stem stems flower flowers seed seeds tree trees fruit fruits vegetable vegetables grow grows soil garden bud sprout farm crop crops',
+             panel: 'leaf', ink: '1E3A1E', pill: '2F9E44', pillInk: 'FFFFFF', title: '2B8A3E' },
+  animals: { name: 'Animals', words: 'animal animals pet pets wild domestic bird birds insect insects lion tiger cow dog cat elephant zoo farm jungle nest den shelter fur feathers tail paws young babies cub calf puppy',
+             panel: 'wood', ink: '4A2C0A', pill: 'E67700', pillInk: 'FFFFFF', title: 'D9480F' },
+  space:   { name: 'Space', words: 'sun moon star stars planet planets earth sky solar system orbit astronaut rocket space mars jupiter saturn venus mercury galaxy day night shine',
+             panel: 'glass', ink: 'FFFFFF', pill: '7950F2', pillInk: 'FFFFFF', title: 'FFD43B', dark: true },
+  water:   { name: 'Water', words: 'water river rivers sea ocean rain pond lake fish boat well tap drink clean dirty wet ice cloud clouds flow drops',
+             panel: 'bubble', ink: '0B3C5D', pill: '1C7ED6', pillInk: 'FFFFFF', title: '1864AB' },
+  english: { name: 'English', words: 'noun nouns verb verbs pronoun pronouns adjective adjectives vowel vowels consonant rhyme rhyming alphabet alphabetical plural singular sentence sentences opposite opposites article articles word words letter letters spelling naming action',
+             panel: 'notebook', ink: '1A237E', pill: 'E03131', pillInk: 'FFFFFF', title: 'C2255C' },
+  body:    { name: 'My Body & Health', words: 'body eyes ears nose tongue skin teeth tooth hands legs head healthy health food clean bath exercise sense senses doctor sick germs wash brush',
+             panel: 'card', ink: '5C1A33', pill: 'D6336C', pillInk: 'FFFFFF', title: 'C2255C' },
+  general: { name: 'General', words: '', panel: 'card', ink: '1E2A4A', pill: 'E8590C', pillInk: 'FFFFFF', title: '5F3DC4' }
+};
+function detectTopic(text) {
+  const t = ' ' + text.toLowerCase().replace(/[^a-z0-9+=\-\s]/g, ' ') + ' ';
+  let best = 'general', bs = 0;
+  for (const [k, v] of Object.entries(TOPICS)) {
+    if (!v.words) continue;
+    let sc = 0; v.words.split(' ').forEach(w => { const m = t.split(' ' + w + ' ').length - 1; sc += Math.min(m, 6); });
+    if (k === 'maths') sc += Math.min(15, (t.match(/\b\d{1,3}\b/g) || []).length / 6) + (t.match(/[+=]/g) || []).length / 3;
+    if (sc > bs) { bs = sc; best = k; }
+  }
+  return bs >= 5 ? best : 'general';
+}
+function curTopic() { const v = $('#o_topic') ? $('#o_topic').value : 'auto'; return v === 'auto' ? (S.topic || 'general') : v; }
+const TBG = {};
+function topicBg(topic, i, kind) {
+  const key = topic + kind + i; if (TBG[key]) return TBG[key];
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+  const x = c.getContext('2d');
+  let seed = 11 + i * 37; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grad = (a, b) => { const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 1280, 720); };
+  const circle = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  const star = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * 0.45 : r, t = -Math.PI / 2 + k * Math.PI / 5; x.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); } x.closePath(); x.fill(); };
+  const cloud = (cx, cy, s2, col = 'rgba(255,255,255,.92)') => { x.fillStyle = col; [[0, 0, 26], [24, -12, 30], [52, 0, 24], [26, 8, 26]].forEach(([dx, dy, r]) => { x.beginPath(); x.arc(cx + dx * s2, cy + dy * s2, r * s2, 0, 7); x.fill(); }); };
+  const leaf = (cx, cy, s2, ang, col) => { x.save(); x.translate(cx, cy); x.rotate(ang); x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(18 * s2, -14 * s2, 40 * s2, 0); x.quadraticCurveTo(18 * s2, 14 * s2, 0, 0); x.fill(); x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(2, 0); x.lineTo(36 * s2, 0); x.stroke(); x.restore(); };
+  const sun = (cx, cy, r) => { circle(cx, cy, r, '#ffd43b'); x.strokeStyle = '#fcc419'; x.lineWidth = 7; x.lineCap = 'round'; for (let a = 0; a < 12; a++) { const t = a * Math.PI / 6; x.beginPath(); x.moveTo(cx + Math.cos(t) * (r + 14), cy + Math.sin(t) * (r + 14)); x.lineTo(cx + Math.cos(t) * (r + 32), cy + Math.sin(t) * (r + 32)); x.stroke(); } };
+  const pal = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#4dabf7', '#9775fa'];
+  const big = kind === 'title' || kind === 'end';
+  if (topic === 'maths') {
+    grad('#f8fbff', '#e7f1ff');
+    x.strokeStyle = 'rgba(77,171,247,.22)'; x.lineWidth = 1; for (let g = 0; g < 1280; g += 32) { x.beginPath(); x.moveTo(g, 0); x.lineTo(g, 720); x.stroke(); } for (let g = 0; g < 720; g += 32) { x.beginPath(); x.moveTo(0, g); x.lineTo(1280, g); x.stroke(); }
+    const sym = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '+', '−', '=', '×'];
+    x.font = 'bold 54px "Comic Sans MS", "Chalkboard SE", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let k = 0; k < 16; k++) { const side = k % 2, cx = side ? 1225 - rnd() * 40 : 40 + rnd() * 40, cy = 60 + (k >> 1) * 80 + rnd() * 20; x.fillStyle = pal[k % 6]; x.save(); x.translate(cx, cy); x.rotate((rnd() - .5) * .6); x.fillText(sym[(k + i) % sym.length], 0, 0); x.restore(); }
+    // shapes along the top
+    x.globalAlpha = .9; x.fillStyle = '#ff8787'; x.beginPath(); x.moveTo(160, 70); x.lineTo(190, 20); x.lineTo(220, 70); x.fill();
+    circle(1080, 45, 24, '#74c0fc'); x.fillStyle = '#ffd43b'; x.fillRect(250, 22, 44, 44); x.fillStyle = '#b197fc'; x.fillRect(980, 25, 60, 36); x.globalAlpha = 1;
+    // ruler at the bottom
+    x.fillStyle = '#ffe066'; x.fillRect(0, 680, 1280, 40); x.strokeStyle = '#a67c00'; x.lineWidth = 2;
+    for (let g = 10, n = 0; g < 1280; g += 25, n++) { x.beginPath(); x.moveTo(g, 680); x.lineTo(g, 680 + (n % 4 === 0 ? 18 : 9)); x.stroke(); }
+    x.font = 'bold 13px sans-serif'; x.fillStyle = '#7a5a00'; for (let g = 10, n = 0; g < 1280; g += 100, n++) x.fillText(String(n), g, 708);
+  } else if (topic === 'plants') {
+    grad('#f1fbe9', '#d3f2c4');
+    for (let k = 0; k < 22; k++) leaf(-10 + k * 32, 8 + Math.sin(k) * 10, 1 + rnd() * .4, 0.4 + rnd(), k % 2 ? '#51cf66' : '#37b24d');
+    x.strokeStyle = '#2f9e44'; x.lineWidth = 4; x.beginPath(); x.moveTo(0, 20); for (let g = 0; g <= 1280; g += 80) x.quadraticCurveTo(g + 40, 40, g + 80, 18); x.stroke();
+    if (big) sun(1180, 120, 46);
+    x.fillStyle = '#8ce99a'; x.beginPath(); x.moveTo(0, 720); for (let g = 0; g <= 1280; g += 40) x.quadraticCurveTo(g + 20, 664 + rnd() * 12, g + 40, 684); x.lineTo(1280, 720); x.fill();
+    x.fillStyle = '#40c057'; x.fillRect(0, 702, 1280, 18);
+    for (let k = 0; k < 16; k++) { const fx = 25 + k * 81 + rnd() * 25, fy = 690 + rnd() * 8; x.strokeStyle = '#2f9e44'; x.lineWidth = 3; x.beginPath(); x.moveTo(fx, fy + 22); x.lineTo(fx, fy); x.stroke(); for (let pp = 0; pp < 5; pp++) { const t = pp * 1.2566; circle(fx + Math.cos(t) * 8, fy + Math.sin(t) * 8, 7, pal[(k + pp) % 6]); } circle(fx, fy, 5, '#fff3bf'); }
+    // ladybird
+    circle(1230, 640, 14, '#e03131'); circle(1240, 640, 6, '#222'); circle(1226, 634, 3, '#222'); circle(1224, 646, 3, '#222');
+  } else if (topic === 'animals') {
+    grad('#fff4e0', '#ffe2b8');
+    x.fillStyle = '#b2f2bb'; x.beginPath(); x.moveTo(0, 720); x.quadraticCurveTo(320, 600, 640, 690); x.quadraticCurveTo(960, 600, 1280, 680); x.lineTo(1280, 720); x.fill();
+    x.fillStyle = '#69db7c'; x.fillRect(0, 700, 1280, 20);
+    const tree = (tx, s2) => { x.fillStyle = '#8d5524'; x.fillRect(tx - 9 * s2, 560, 18 * s2, 150); circle(tx, 540, 70 * s2, '#40c057'); circle(tx - 45 * s2, 575, 45 * s2, '#37b24d'); circle(tx + 45 * s2, 575, 45 * s2, '#2f9e44'); };
+    tree(40, .9); tree(1240, .9);
+    const paw = (cx, cy, r, col) => { circle(cx, cy, r, col); [[-1.1, -1.2], [-.4, -1.7], [.4, -1.7], [1.1, -1.2]].forEach(([dx, dy]) => circle(cx + dx * r, cy + dy * r, r * .4, col)); };
+    for (let k = 0; k < 10; k++) paw(k % 2 ? 1200 - rnd() * 30 : 80 + rnd() * 30, 80 + k * 42, 10, 'rgba(140,90,40,.35)');
+    for (let k = 0; k < 6; k++) paw(300 + k * 130, 30 + (k % 2) * 18, 9, 'rgba(140,90,40,.3)');
+    if (big) sun(1120, 110, 42);
+  } else if (topic === 'space') {
+    grad('#0b1438', '#1b2a6b');
+    for (let k = 0; k < 160; k++) circle(rnd() * 1280, rnd() * 720, rnd() * 1.8 + .3, `rgba(255,255,255,${.4 + rnd() * .6})`);
+    for (let k = 0; k < 8; k++) star(rnd() * 1280, rnd() * 720, 6 + rnd() * 6, '#ffe066');
+    // planets
+    circle(1170, 110, 52, '#ff922b'); x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.arc(1155, 95, 20, 0, 7); x.fill();
+    x.strokeStyle = '#ffd8a8'; x.lineWidth = 6; x.beginPath(); x.ellipse(1170, 110, 90, 20, -.3, 0, 7); x.stroke();
+    circle(90, 620, 60, '#4dabf7'); x.fillStyle = '#51cf66'; x.beginPath(); x.ellipse(75, 605, 24, 15, .5, 0, 7); x.fill(); x.beginPath(); x.ellipse(110, 640, 18, 10, .2, 0, 7); x.fill();
+    circle(130, 90, 26, '#e9ecef'); circle(122, 84, 6, '#ced4da'); circle(138, 98, 5, '#ced4da');
+    // rocket
+    if (big) { x.save(); x.translate(1150, 600); x.rotate(-.6); x.fillStyle = '#f1f3f5'; x.beginPath(); x.moveTo(0, -60); x.quadraticCurveTo(26, -30, 22, 30); x.lineTo(-22, 30); x.quadraticCurveTo(-26, -30, 0, -60); x.fill(); circle(0, -10, 10, '#4dabf7'); x.fillStyle = '#fa5252'; x.beginPath(); x.moveTo(-22, 30); x.lineTo(-38, 50); x.lineTo(-22, 10); x.fill(); x.beginPath(); x.moveTo(22, 30); x.lineTo(38, 50); x.lineTo(22, 10); x.fill(); x.fillStyle = '#ffa94d'; x.beginPath(); x.moveTo(-14, 32); x.lineTo(0, 70); x.lineTo(14, 32); x.fill(); x.restore(); }
+  } else if (topic === 'water') {
+    grad('#e7f5ff', '#a5d8ff');
+    cloud(70, 50, 1.1); cloud(1160, 45, .9);
+    for (let k = 0; k < 14; k++) { const dx = k % 2 ? 1215 - rnd() * 40 : 40 + rnd() * 40, dy = 140 + (k >> 1) * 60; x.fillStyle = 'rgba(28,126,214,.55)'; x.beginPath(); x.moveTo(dx, dy - 14); x.quadraticCurveTo(dx + 11, dy + 2, dx, dy + 8); x.quadraticCurveTo(dx - 11, dy + 2, dx, dy - 14); x.fill(); }
+    ['#74c0fc', '#4dabf7', '#339af0'].forEach((col, j) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, 720); for (let g = 0; g <= 1280; g += 60) x.quadraticCurveTo(g + 30, 650 + j * 18 - 14, g + 60, 662 + j * 18); x.lineTo(1280, 720); x.fill(); });
+    const fish = (fx, fy, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(fx, fy, 20, 11, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(fx - 18, fy); x.lineTo(fx - 32, fy - 10); x.lineTo(fx - 32, fy + 10); x.fill(); circle(fx + 9, fy - 3, 2.5, '#222'); };
+    fish(300, 700, '#ffa94d'); fish(900, 704, '#ff8787');
+  } else if (topic === 'english') {
+    grad('#fffdf5', '#fff3d6');
+    const block = (bx, by, s2, ch, col) => { x.fillStyle = col; x.fillRect(bx, by, 56 * s2, 56 * s2); x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(bx, by + 50 * s2, 56 * s2, 6 * s2); x.fillStyle = '#fff'; x.font = `bold ${36 * s2}px "Comic Sans MS", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, bx + 28 * s2, by + 26 * s2); };
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    for (let k = 0; k < 8; k++) block(k % 2 ? 1200 : 24, 40 + (k >> 1) * 150 + (k % 2) * 60, .95, L[(k * 3 + i) % 26], pal[k % 6]);
+    block(560, 650, .9, 'A', '#ff6b6b'); block(616, 650, .9, 'B', '#4dabf7'); block(672, 650, .9, 'C', '#51cf66');
+    // pencil
+    x.save(); x.translate(160, 690); x.rotate(-.05); x.fillStyle = '#ffd43b'; x.fillRect(0, -9, 300, 18); x.fillStyle = '#f783ac'; x.fillRect(-26, -9, 26, 18); x.fillStyle = '#ffe8cc'; x.beginPath(); x.moveTo(300, -9); x.lineTo(330, 0); x.lineTo(300, 9); x.fill(); x.fillStyle = '#343a40'; x.beginPath(); x.moveTo(320, -3); x.lineTo(330, 0); x.lineTo(320, 3); x.fill(); x.restore();
+  } else if (topic === 'body') {
+    grad('#fff0f6', '#ffdeeb');
+    const heart = (hx, hy, s2, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(hx, hy + 8 * s2); x.bezierCurveTo(hx - 22 * s2, hy - 10 * s2, hx - 8 * s2, hy - 26 * s2, hx, hy - 12 * s2); x.bezierCurveTo(hx + 8 * s2, hy - 26 * s2, hx + 22 * s2, hy - 10 * s2, hx, hy + 8 * s2); x.fill(); };
+    for (let k = 0; k < 12; k++) heart(k % 2 ? 1225 - rnd() * 40 : 50 + rnd() * 40, 80 + (k >> 1) * 100, 1 + rnd() * .5, pal[k % 6]);
+    circle(640, 760, 160, 'rgba(255,255,255,.5)'); cloud(80, 40, 1);
+    if (big) sun(1170, 110, 42);
+    x.fillStyle = '#ffc9de'; x.fillRect(0, 700, 1280, 20);
+  } else {
+    // general cheerful
+    const P = [['#e6f6ff', '#c7e9ff'], ['#ecfbe8', '#cdf0c4'], ['#fff9db', '#ffec99'], ['#fff0f3', '#ffd6e0'], ['#f3f0ff', '#e0d7ff']][i % 5];
+    grad(P[0], P[1]);
+    x.globalAlpha = .18; for (let yy = 20; yy < 660; yy += 46) for (let xx = (yy / 46 % 2) * 23 + 10; xx < 1280; xx += 46) circle(xx, yy, 5, '#fff'); x.globalAlpha = 1;
+    cloud(70, 48, 1.1); cloud(1170, 40, .9);
+    if (big) { sun(1205, 95, 46); pal.forEach((col, j) => { x.strokeStyle = col; x.lineWidth = 14; x.beginPath(); x.arc(150, 760, 300 - j * 14, Math.PI * 1.08, Math.PI * 1.62); x.stroke(); }); }
+    for (let k = 0; k < 9; k++) star(k % 2 ? 1240 - rnd() * 40 : 20 + rnd() * 40, 150 + rnd() * 420, 7 + rnd() * 7, pal[k % 6]);
+    x.fillStyle = '#8ce99a'; x.beginPath(); x.moveTo(0, 720); for (let g = 0; g <= 1280; g += 40) x.quadraticCurveTo(g + 20, 668 + rnd() * 10, g + 40, 686); x.lineTo(1280, 720); x.fill(); x.fillStyle = '#51cf66'; x.fillRect(0, 700, 1280, 20);
+  }
+  return (TBG[key] = c.toDataURL('image/jpeg', 0.88));
+}
+// text panels drawn as pictures so they look the same in PowerPoint, Keynote and the iPhone viewer
+const TPANEL = {};
+function panelImg(style, wIn, hIn) {
+  const key = style + wIn.toFixed(2) + 'x' + hIn.toFixed(2); if (TPANEL[key]) return TPANEL[key];
+  const k = 110, W2 = Math.round(wIn * k), H2 = Math.round(hIn * k), c = document.createElement('canvas'); c.width = W2; c.height = H2;
+  const x = c.getContext('2d');
+  const rr = (x0, y0, w, h, r) => { x.beginPath(); x.moveTo(x0 + r, y0); x.arcTo(x0 + w, y0, x0 + w, y0 + h, r); x.arcTo(x0 + w, y0 + h, x0, y0 + h, r); x.arcTo(x0, y0 + h, x0, y0, r); x.arcTo(x0, y0, x0 + w, y0, r); x.closePath(); };
+  if (style === 'board') {
+    rr(0, 0, W2, H2, 18); x.fillStyle = '#a0662b'; x.fill();
+    rr(14, 14, W2 - 28, H2 - 28, 8); x.fillStyle = '#2f5d3a'; x.fill();
+    x.globalAlpha = .06; for (let n = 0; n < 40; n++) { x.fillStyle = '#fff'; x.fillRect(Math.random() * W2, Math.random() * H2, 60, 2); } x.globalAlpha = 1;
+    x.fillStyle = '#f8f9fa'; x.fillRect(W2 - 70, H2 - 22, 36, 8);
+  } else if (style === 'notebook') {
+    rr(0, 0, W2, H2, 14); x.fillStyle = '#ffffff'; x.fill(); x.strokeStyle = '#d0d7ff'; x.lineWidth = 2;
+    for (let y2 = 40; y2 < H2 - 10; y2 += 34) { x.beginPath(); x.moveTo(10, y2); x.lineTo(W2 - 10, y2); x.stroke(); }
+    x.strokeStyle = '#ff8787'; x.lineWidth = 3; x.beginPath(); x.moveTo(46, 6); x.lineTo(46, H2 - 6); x.stroke();
+    rr(1, 1, W2 - 2, H2 - 2, 14); x.strokeStyle = '#adb5bd'; x.lineWidth = 2; x.stroke();
+  } else if (style === 'wood') {
+    rr(0, 0, W2, H2, 22); const g = x.createLinearGradient(0, 0, 0, H2); g.addColorStop(0, '#ffe8c2'); g.addColorStop(1, '#f7d39a'); x.fillStyle = g; x.fill();
+    x.strokeStyle = 'rgba(160,100,40,.25)'; x.lineWidth = 2; for (let y2 = 30; y2 < H2; y2 += 38) { x.beginPath(); x.moveTo(20, y2); x.bezierCurveTo(W2 * .3, y2 - 8, W2 * .6, y2 + 8, W2 - 20, y2); x.stroke(); }
+    rr(3, 3, W2 - 6, H2 - 6, 20); x.strokeStyle = '#b8742a'; x.lineWidth = 6; x.stroke();
+  } else if (style === 'glass') {
+    rr(0, 0, W2, H2, 24); x.fillStyle = 'rgba(20,30,80,.78)'; x.fill(); rr(2, 2, W2 - 4, H2 - 4, 22); x.strokeStyle = '#66d9e8'; x.lineWidth = 4; x.stroke();
+  } else if (style === 'leaf') {
+    rr(0, 0, W2, H2, 26); x.fillStyle = 'rgba(255,255,255,.93)'; x.fill(); rr(3, 3, W2 - 6, H2 - 6, 24); x.strokeStyle = '#69db7c'; x.lineWidth = 6; x.stroke();
+    const lf = (cx, cy, a, col) => { x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = col; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(22, -18, 50, 0); x.quadraticCurveTo(22, 18, 0, 0); x.fill(); x.restore(); };
+    lf(10, 14, .5, '#40c057'); lf(14, 10, 1.2, '#2f9e44'); lf(W2 - 12, H2 - 14, 3.6, '#40c057'); lf(W2 - 14, H2 - 10, 4.3, '#2f9e44');
+  } else if (style === 'bubble') {
+    rr(0, 0, W2, H2, 30); x.fillStyle = 'rgba(255,255,255,.92)'; x.fill(); rr(3, 3, W2 - 6, H2 - 6, 28); x.strokeStyle = '#74c0fc'; x.lineWidth = 6; x.stroke();
+    [[W2 - 30, 22, 9], [W2 - 52, 34, 5], [24, H2 - 26, 7]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.strokeStyle = '#a5d8ff'; x.lineWidth = 3; x.stroke(); });
+  } else {
+    rr(0, 0, W2, H2, 26); x.fillStyle = 'rgba(255,255,255,.9)'; x.fill();
+  }
+  return (TPANEL[key] = c.toDataURL('image/png'));
+}
 /* ---- kids theme: cheerful backgrounds drawn in the browser ---- */
 const KPAL = [
   { a: '#e6f6ff', b: '#c7e9ff', acc: 'E8590C', acc2: '1C7ED6' },
@@ -1270,29 +1583,34 @@ function fitFS(lines, w, h, max, min, caps, bold) {
   return min;
 }
 function layoutKids(s, k, si) {
-  const E = [], p = KPAL[si % KPAL.length], DARK = '1E2A4A', F = 'Comic Sans MS';
+  const TP = TOPICS[curTopic()] || TOPICS.general;
+  const E = [], p0 = KPAL[si % KPAL.length], DARK = TP.ink, F = 'Comic Sans MS';
+  const p = { acc: TP.pill, acc2: TP.title };
+  const panel = (x, y, w, h) => E.push({ k: 'panel', x, y, w, h, style: TP.panel });
   const txt = (x, y, w, h, paras, extra = {}) => E.push(Object.assign({ k: 'txt', x, y, w, h, paras }, extra));
   const img = (x, y, w, h, slot) => E.push({ k: 'img', x, y, w, h, slot, frame: 'card' });
   const box = (x, y, w, h, alpha = 0.12, r = 0.3, line) => E.push({ k: 'rect', x, y, w, h, fill: 'FFFFFF', alpha, r, line });
   const pill = (t, x, y, maxW, center, bind = 'heading') => {
     const fs = fitFS([t], maxW - 0.5, 0.75, 32, 18, false, true);
     const w = Math.min(maxW, t.length * fs * 0.55 / 72 + 0.8), xx = center ? x + (maxW - w) / 2 : x;
-    box(xx, y, w, 0.85, 0, 0.42, p.acc);
-    txt(xx, y, w, 0.85, [{ t, fs, color: p.acc, bold: true, align: 'center', font: F }], { bind, valign: 'middle' });
+    E.push({ k: 'rect', x: xx, y, w, h: 0.85, fill: TP.pill, alpha: 0, r: 0.42, line: 'FFFFFF' });
+    txt(xx, y, w, 0.85, [{ t, fs, color: TP.pillInk, bold: true, align: 'center', font: F }], { bind, valign: 'middle' });
   };
   if (s.type === 'title') {
     const fs = fitFS([s.title], 11.4, 1.6, 60, 30, false, true);
-    txt(0.95, 0.45, 11.4, 1.6, [{ t: s.title, fs, color: '5F3DC4', bold: true, align: 'center', font: F }], { bind: 'title', valign: 'middle' });
+    txt(0.95, 0.45, 11.4, 1.6, [{ t: s.title, fs, color: TP.title, bold: true, align: 'center', font: F }], { bind: 'title', valign: 'middle' });
     const sub = s.subtitle || "Let's learn together!";
-    txt(1.6, 2.0, 10.1, 0.9, [{ t: sub, fs: fitFS([sub], 10.1, 0.9, 24, 14, false, false), color: p.acc, align: 'center', font: F }], { bind: 'subtitle', valign: 'middle' });
+    txt(1.6, 2.0, 10.1, 0.9, [{ t: sub, fs: fitFS([sub], 10.1, 0.9, 24, 14, false, false), color: TP.dark ? 'FFFFFF' : TP.pill, align: 'center', font: F }], { bind: 'subtitle', valign: 'middle' });
     img(1.4, 3.0, 5.0, 3.65, s.slots[0]); img(6.95, 3.0, 5.0, 3.65, s.slots[1]);
   } else if (s.type === 'text' || s.type === 'recap' || s.type === 'end') {
     const body = s.type === 'recap' ? (s.sentences || []).map((x, i) => (i + 1) + '. ' + x) : (s.sentences || []);
     const nWords = body.join(' ').split(/\s+/).length;
     let v = s.type === 'recap' ? 3 : s.type === 'end' ? 4 : k % 3;
     if (v === 2 && nWords > 22) v = k % 2;
-    const sl0 = s.slots && s.slots[0];
-    if (s.type === 'text' && sl0 && sl0.cands && !sl0.img && !sl0.loading) v = 3; // no picture found → text fills the slide
+    let mainSlot = s.slots && s.slots[0], insetSlot = s.slots && s.slots[1];
+    if (s.type === 'text' && mainSlot && !mainSlot.img && insetSlot && insetSlot.img) { mainSlot = insetSlot; insetSlot = null; }  // no cartoon yet → the book's picture goes big
+    const sl0 = mainSlot;
+    if (s.type === 'text' && sl0 && sl0.cands && !sl0.img && !sl0.loading && !sl0.aiLoading) v = 3; // no picture found → text fills the slide
     let tb, ib, hx, hw, hc = false;
     if (v === 0) { hx = 0.6; hw = 6.2; tb = [0.6, 1.4, 6.2, 5.1]; ib = [7.1, 0.55, 5.7, 6.0]; }
     else if (v === 1) { ib = [0.5, 0.55, 5.7, 6.0]; hx = 6.6; hw = 6.2; tb = [6.6, 1.4, 6.2, 5.1]; }
@@ -1300,18 +1618,22 @@ function layoutKids(s, k, si) {
     else if (v === 3) { hx = 0.95; hw = 11.4; hc = true; tb = [1.0, 1.4, 11.3, 5.1]; }
     else { hx = 0.95; hw = 11.4; hc = true; ib = [3.9, 2.55, 5.5, 4.0]; tb = [1.0, 1.4, 11.3, 1.0]; }
     if (s.type === 'end') {
-      txt(0.95, 0.3, 11.4, 1.2, [{ t: s.heading, fs: 54, color: '5F3DC4', bold: true, align: 'center', font: F }], { bind: 'heading', valign: 'middle' });
+      txt(0.95, 0.3, 11.4, 1.2, [{ t: s.heading, fs: 54, color: TP.title, bold: true, align: 'center', font: F }], { bind: 'heading', valign: 'middle' });
     } else if (s.heading) pill(s.heading, hx, 0.4, hw, hc);
     if (body.length) {
       const fs = fitFS(body, tb[2] - 0.5, tb[3] - 0.4, v === 2 ? 34 : 40, 16, false, false);
-      box(tb[0], tb[1], tb[2], tb[3], 0.12, 0.3);
-      txt(tb[0] + 0.25, tb[1] + 0.2, tb[2] - 0.5, tb[3] - 0.4, body.map(t => ({ t, fs, color: DARK, font: F, align: v >= 2 ? 'center' : 'left' })), { bind: 'sentences', valign: 'middle' });
+      panel(tb[0], tb[1], tb[2], tb[3]);
+      txt(tb[0] + 0.35, tb[1] + 0.25, tb[2] - 0.7, tb[3] - 0.5, body.map(t => ({ t, fs, color: DARK, font: F, align: v >= 2 ? 'center' : 'left' })), { bind: 'sentences', valign: 'middle' });
     }
-    if (ib && s.slots && s.slots[0]) img(ib[0], ib[1], ib[2], ib[3], s.slots[0]);
+    if (ib && mainSlot) img(ib[0], ib[1], ib[2], ib[3], mainSlot);
+    if (ib && insetSlot && insetSlot.img && mainSlot && mainSlot.img) {   // the book's own picture as a small photo in the corner
+      const iw = ib[2] * 0.4, ih = ib[3] * 0.4, ix = v === 1 ? ib[0] - 0.15 : ib[0] + ib[2] - iw + 0.15, iy = ib[1] + ib[3] - ih + 0.25;
+      img(ix, iy, iw, ih, insetSlot);
+    }
   } else if (s.type === 'gallery') {
     pill(s.heading || '', 0.95, 0.3, 11.4, true);
     let top = 1.3;
-    if (s.context) { box(1.0, 1.25, 11.3, 0.95, 0.12, 0.25); txt(1.15, 1.25, 11.0, 0.95, [{ t: s.context, fs: fitFS([s.context], 11.0, 0.95, 24, 13, false, false), color: DARK, align: 'center', font: F }], { bind: 'context', valign: 'middle' }); top = 2.35; }
+    if (s.context) { panel(1.0, 1.25, 11.3, 0.95); txt(1.25, 1.25, 10.8, 0.95, [{ t: s.context, fs: fitFS([s.context], 11.0, 0.95, 24, 13, false, false), color: DARK, align: 'center', font: F }], { bind: 'context', valign: 'middle' }); top = 2.35; }
     const n = s.slots.length, cols = n <= 3 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols);
     const gw = 11.6, gh = 6.75 - top, cw = gw / cols, ch = gh / rows;
     s.slots.forEach((sl, i) => {
@@ -1403,7 +1725,7 @@ function improveGalleryHeadings() {
   }
 }
 function bgFor(th, s, si) {
-  if (th.kids) return kidsBg(si, s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : 'page');
+  if (th.kids) return topicBg(curTopic(), si, s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : 'page');
   return s.type === 'title' ? th.bgTitle() : th.bg();
 }
 /* ================= preview ================= */
@@ -1430,8 +1752,13 @@ function renderAll() {
     for (const e of layout(s, k, th, si)) {
       const d = document.createElement('div'); d.className = 'el ' + e.k;
       Object.assign(d.style, { left: e.x / W * 100 + '%', top: e.y / H * 100 + '%', width: e.w / W * 100 + '%', height: e.h / H * 100 + '%' });
+      if (e.k === 'panel') {
+        const pi = document.createElement('img'); pi.src = panelImg(e.style, e.w, e.h); Object.assign(pi.style, { width: '100%', height: '100%', display: 'block' });
+        d.style.pointerEvents = 'none'; d.appendChild(pi); sl.appendChild(d); continue;
+      }
       if (e.k === 'rect') {
-        Object.assign(d.style, { background: `rgba(255,255,255,${1 - e.alpha})`, borderRadius: (e.r / W * 100) + 'cqw', border: e.line ? `0.25cqw solid #${e.line}` : 'none', boxSizing: 'border-box', pointerEvents: 'none' });
+        const hx = (e.fill || 'FFFFFF'), rgb = [0, 2, 4].map(i => parseInt(hx.substr(i, 2), 16)).join(',');
+        Object.assign(d.style, { background: `rgba(${rgb},${1 - e.alpha})`, borderRadius: (e.r / W * 100) + 'cqw', border: e.line ? `0.25cqw solid #${e.line}` : 'none', boxSizing: 'border-box', pointerEvents: 'none' });
         sl.appendChild(d); continue;
       }
       if (e.k === 'txt') {
@@ -1460,15 +1787,30 @@ function renderAll() {
         }
         if (slot && !slot.fixed) {
           d.title = slot.q ? 'Picture search: ' + slot.q : '';
-          d.onclick = async ev => { if (ev.target.closest('.imgtools')) return; d.style.opacity = .5; await advance(slot); renderAll(); };
+          const role = s.type === 'title' ? 'title' : s.type === 'end' ? 'end' : s.type === 'gallery' ? 'item' : 'text';
+          const nextPic = async () => {
+            if (slotStep(slot, 1)) { renderAll(); return; }
+            if (aiOn()) { slot.locked = true; aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ Making a new picture… (about 15–30 seconds)'); renderAll(); return; }
+            d.style.opacity = .5; await advance(slot); slot.locked = true; renderAll();
+          };
+          d.onclick = ev => { if (ev.target.closest('.imgtools')) return; nextPic(); };
+          if (slot.aiLoading) { const sp = document.createElement('div'); sp.className = 'aiload'; sp.textContent = '✨ drawing…'; d.appendChild(sp); }
           const tools = document.createElement('div'); tools.className = 'imgtools';
           const up = document.createElement('span'); up.innerHTML = '⤒<span class="lbl"> my picture</span>'; up.title = 'Use my own picture';
-          up.onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }); const im = await loadImg(data); slot.img = { data, w: im.naturalWidth, h: im.naturalHeight, src: 'user' }; renderAll(); }; f.click(); };
+          up.onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }); const im = await loadImg(data); setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'user' }, true); renderAll(); }; f.click(); };
           const sq = document.createElement('span'); sq.innerHTML = '🔍<span class="lbl"> search</span>'; sq.title = 'Search another picture';
           sq.onclick = async () => { const q = prompt('Search picture for:', slot.q || ''); if (!q) return; slot.q = q; slot.cands = null; slot.i = -1; slot.img = null; renderAll(); await advance(slot); renderAll(); };
           const gg = document.createElement('span'); gg.innerHTML = 'G<span class="lbl"> Google</span>'; gg.title = 'Find on Google Images';
           gg.onclick = () => { S.pasteSlot = slot; window.open('https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(slot.q + (opt().style === 'cartoon' || slot.fun ? ' for kids' : '')), '_blank'); flash(IS_PHONE ? 'In Google: long-press the picture → Download image. Then come back and tap “⤒ my picture”.' : 'Copy an image in Google, then come back here and press Ctrl+V.'); };
-          tools.append(up, sq, gg); d.appendChild(tools);
+          const bk = document.createElement('span'); bk.textContent = '◀'; bk.title = 'Previous picture';
+          bk.onclick = () => { if (slotStep(slot, -1)) renderAll(); };
+          const fw = document.createElement('span'); fw.textContent = '▶'; fw.title = 'Next picture (makes a new one at the end)';
+          fw.onclick = () => nextPic();
+          const ai = document.createElement('span'); ai.innerHTML = '✨<span class="lbl"> new AI</span>'; ai.title = 'Make a new cartoon picture';
+          ai.onclick = () => { slot.locked = true; AI.off = false; aiQueue(s, slot, role, { front: true, manual: true }); flash('✨ Making a new picture… (about 15–30 seconds)'); renderAll(); };
+          const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = slot.hist && slot.hist.length > 1 ? ((slot.hi == null ? slot.hist.length - 1 : slot.hi) + 1) + '/' + slot.hist.length : '';
+          if (slot.hist && slot.hist.length > 1) tools.append(bk, cnt, fw); else tools.append(fw);
+          tools.append(ai, up, sq, gg); d.appendChild(tools);
         }
       }
       sl.appendChild(d);
@@ -1489,7 +1831,7 @@ document.addEventListener('paste', async e => {
   e.preventDefault();
   if (!/^data:image\/(jpeg|png)/.test(data)) { const im0 = await loadImg(data); const c = document.createElement('canvas'); c.width = im0.naturalWidth; c.height = im0.naturalHeight; c.getContext('2d').drawImage(im0, 0, 0); data = c.toDataURL('image/png'); }
   const im = await loadImg(data);
-  slot.img = { data, w: im.naturalWidth, h: im.naturalHeight, src: 'paste' }; S.pasteSlot = null;
+  setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'paste' }, true); S.pasteSlot = null;
   flash('Picture added from Google.'); renderAll();
 });
 function saveEdit(s, bind, text) {
@@ -1541,8 +1883,10 @@ $('#dlBtn').onclick = async () => {
       if (th.kids) { sl.background = { color: 'FFFFFF' }; sl.addImage({ data: bgFor(th, s, si), x: 0, y: 0, w: W, h: H }); }
       else sl.background = { data: bgFor(th, s, si) };
       for (const e of layout(s, k, th, si)) {
-        if (e.k === 'rect') {
-          sl.addShape(pptx.ShapeType.roundRect, { x: e.x, y: e.y, w: e.w, h: e.h, rectRadius: e.r, fill: { color: 'FFFFFF', transparency: Math.round(e.alpha * 100) }, line: e.line ? { color: e.line, width: 2.5 } : { type: 'none' } });
+        if (e.k === 'panel') {
+          sl.addImage({ data: panelImg(e.style, e.w, e.h), x: e.x, y: e.y, w: e.w, h: e.h });
+        } else if (e.k === 'rect') {
+          sl.addShape(pptx.ShapeType.roundRect, { x: e.x, y: e.y, w: e.w, h: e.h, rectRadius: e.r, fill: { color: e.fill || 'FFFFFF', transparency: Math.round(e.alpha * 100) }, line: e.line ? { color: e.line, width: 2.5 } : { type: 'none' } });
         } else if (e.k === 'txt') {
           const runs = [];
           e.paras.forEach((p, i) => {
@@ -1569,7 +1913,7 @@ $('#dlBtn').onclick = async () => {
   btn.disabled = false; btn.textContent = '⬇ Download PPT';
 };
 
-if (IS_PHONE) $('#noteP').textContent = 'Preview below. Tap any text to correct it. Tap a picture for the next one. Small buttons on each picture: ⤒ your own picture, 🔍 search again, G open Google Images (long-press a picture there → Download image, then come back and use ⤒). Then download or share.';
+if (IS_PHONE) $('#noteP').textContent = 'Preview below. Tap any text to correct it. Tap a picture for a new one. Buttons on each picture: ◀ ▶ go back/forward, ✨ new AI cartoon, ⤒ your own picture, 🔍 search again, G Google Images. Fun pictures keep arriving – you can download any time.';
 $('#shareBtn').onclick = async () => {
   if (!S.lastFile) { $('#dlBtn').click(); return; }
   try { await navigator.share({ files: [S.lastFile], title: S.lastFile.name }); } catch (e) {}
@@ -1577,6 +1921,8 @@ $('#shareBtn').onclick = async () => {
 if (navigator.canShare && IS_PHONE) $('#shareBtn').hidden = false;
 /* options that only need a re-render or re-plan */
 $('#o_theme').onchange = () => S.slides.length && renderAll();
+$('#o_topic').onchange = () => S.slides.length && renderAll();
+$('#o_ai').onchange = () => { if (!S.slides.length) return; if (aiOn()) { AI.off = false; queueAllAI(); } else { AI.q = []; aiStatus(); } };
 ['#o_title', '#o_lno'].forEach(id => $(id).addEventListener('change', () => {
   const t = S.slides.find(s => s.type === 'title'); if (!t || !S.an) return;
   const o = opt(); t.title = ((o.lessonNo || S.an.lessonNo) ? 'L.No ' + (o.lessonNo || S.an.lessonNo) + ' ' : '') + (o.title || S.an.title || 'My Lesson'); renderAll();
@@ -1587,6 +1933,568 @@ $('#o_theme').onchange = () => S.slides.length && renderAll();
   S.slides.flatMap(s => s.slots || []).filter(x => !x.fixed).forEach(x => { x.cands = null; x.i = -1; x.img = null; });
   USED.clear(); renderAll(); $('#progress').hidden = false; await resolveAll(); setProgress(1, 'Pictures updated.'); renderAll();
 }));
+</script>
+<script>
+document.getElementById('tab_ppt').onclick = () => { tabPPT.hidden = false; tabQP.hidden = true; tab_ppt.classList.add('on'); tab_qp.classList.remove('on'); };
+document.getElementById('tab_qp').onclick = () => { tabPPT.hidden = true; tabQP.hidden = false; tab_qp.classList.add('on'); tab_ppt.classList.remove('on'); };
+</script>
+<script>
+/* ===================== QUESTION PAPER MAKER ===================== */
+(function () {
+const $ = s => document.querySelector(s);
+const QP = { pages: [], text: '', subject: 'maths', qs: [], cfg: {}, lesson: null, nextId: 1 };
+window.QP = QP;
+
+/* ---------- random helpers (seeded so "new numbers" is repeatable per click) ---------- */
+function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+const ri = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+function shuffle(r, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pickN(r, arr, n) { return shuffle(r, arr).slice(0, n); }
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function numName(n) { if (n < 20) return ONES[n]; if (n === 100) return 'one hundred'; const t = Math.floor(n / 10), o = n % 10; return TENS[t] + (o ? '-' + ONES[o] : ''); }
+const NAMES = ['Riya', 'Aarav', 'Meena', 'Kabir', 'Saroj', 'Neil', 'Sahil', 'Anaya', 'Ishaan', 'Diya', 'Arjun', 'Puja', 'Rohan', 'Zoya', 'Dhruvi', 'Tara', 'Vihaan', 'Sana'];
+
+/* ---------- word banks (Class 1–2, Indian context) ---------- */
+const BANK = {
+  heavyLight: [['Elephant', 'Rabbit'], ['Feather', 'Stone'], ['Schoolbag', 'Pencil'], ['Watermelon', 'Grape'], ['Bicycle', 'Football'], ['Car', 'Toy car'], ['Book', 'Paper'], ['Horse', 'Cat'], ['Bucket of water', 'Cup'], ['Pumpkin', 'Lemon'], ['Chair', 'Eraser'], ['Brick', 'Leaf']],
+  capacity: [['glass', 'jug'], ['cup', 'bucket'], ['spoon', 'bowl'], ['bottle', 'tank'], ['small pot', 'big pot'], ['mug', 'drum']],
+  rulerObj: [['crayon', 6], ['paintbrush', 10], ['paper clip', 3], ['pencil', 9], ['eraser', 4], ['key', 5], ['toothbrush', 12], ['chalk', 7], ['comb', 11], ['spoon', 8]],
+  balance: [['packet of sweets', 'erasers', 4], ['crayon', 'erasers', 2], ['ball', 'crayons', 2], ['lunch box', 'balls', 3], ['book', 'pencils', 5], ['apple', 'marbles', 3]],
+  roll: { yes: ['ball', 'coin', 'bangle', 'wheel', 'orange', 'marble', 'tyre', 'bead'], no: ['book', 'box', 'brick', 'eraser', 'table', 'dice', 'pencil box', 'cupboard'] },
+  genderPairs: [['king', 'queen'], ['boy', 'girl'], ['father', 'mother'], ['man', 'woman'], ['uncle', 'aunt'], ['brother', 'sister'], ['son', 'daughter'], ['prince', 'princess'], ['cock', 'hen'], ['lion', 'lioness'], ['tiger', 'tigress'], ['grandfather', 'grandmother'], ['husband', 'wife'], ['nephew', 'niece']],
+  common: ['boy', 'teacher', 'book', 'pen', 'nurse', 'city', 'river', 'dog', 'table', 'school', 'girl', 'bird', 'tree', 'doctor', 'cat', 'bag'],
+  proper: ['Tara', 'Roy', 'Priya', 'India', 'Mumbai', 'Ganga', 'Delhi', 'John', 'Meena', 'London', 'Sunday', 'Diwali', 'Rahul', 'Taj Mahal'],
+  plural: [['tree', 'trees'], ['box', 'boxes'], ['church', 'churches'], ['dress', 'dresses'], ['bee', 'bees'], ['eye', 'eyes'], ['boy', 'boys'], ['girl', 'girls'], ['pencil', 'pencils'], ['pen', 'pens'], ['apple', 'apples'], ['cake', 'cakes'], ['fish', 'fish'], ['potato', 'potatoes'], ['bus', 'buses'], ['brush', 'brushes'], ['mouse', 'mice'], ['child', 'children'], ['tooth', 'teeth'], ['foot', 'feet'], ['toy', 'toys'], ['baby', 'babies']],
+  pronoun: [['Mr Greg and Philip are going home.', 'They are going home.'], ['The chair is made of wood.', 'It is made of wood.'], ['Meena and I are best friends.', 'We are best friends.'], ['Rahul plays cricket.', 'He plays cricket.'], ['Sita is my sister.', 'She is my sister.'], ['The cat is drinking milk.', 'It is drinking milk.'], ['Ravi and Tom are brothers.', 'They are brothers.'], ['The girls are dancing.', 'They are dancing.']],
+  adjective: [['I have a ____ pencil.', 'tall', 'weak'], ['She saw a ____ ant.', 'tiny', 'tall'], ['I like the ____ butterfly.', 'colourful', 'shy'], ['She bakes ____ cakes.', 'delicious', 'strong'], ['The ____ sun is shining.', 'bright', 'sad'], ['An elephant is a ____ animal.', 'big', 'tiny'], ['The ice is very ____.', 'cold', 'hot'], ['Raju has a ____ kite.', 'red', 'loud']],
+  vowelWords: { yes: ['owl', 'ant', 'elephant', 'umbrella', 'apple', 'egg', 'ink', 'orange', 'igloo', 'eagle'], no: ['car', 'skateboard', 'shark', 'knife', 'ball', 'dog', 'fan', 'cup', 'moon', 'kite'] },
+  alpha: [['lion', 'zebra', 'pigeon', 'deer'], ['table', 'chair', 'bench', 'fan'], ['Joy', 'Ali', 'Tom', 'Das'], ['rose', 'sunflower', 'jasmine', 'lily'], ['mat', 'cat', 'sat', 'rat'], ['hot', 'snow', 'wind', 'rain'], ['blue', 'yellow', 'red', 'purple'], ['mango', 'apple', 'banana', 'grapes'], ['dog', 'cow', 'ant', 'bat']],
+  opposites: [['hot', 'cold'], ['big', 'small'], ['tall', 'short'], ['happy', 'sad'], ['up', 'down'], ['day', 'night'], ['fast', 'slow'], ['open', 'close'], ['old', 'new'], ['in', 'out'], ['fat', 'thin'], ['near', 'far'], ['top', 'bottom'], ['wet', 'dry']],
+  article: [['apple', 'an'], ['egg', 'an'], ['umbrella', 'an'], ['owl', 'an'], ['ink pot', 'an'], ['cat', 'a'], ['ball', 'a'], ['dog', 'a'], ['kite', 'a'], ['house', 'a'], ['orange', 'an'], ['bat', 'a']],
+  oneMany: [['a cat', 'one'], ['three ducks', 'many'], ['a ball', 'one'], ['five stars', 'many'], ['an elephant', 'one'], ['two pens', 'many'], ['a bag', 'one'], ['six trees', 'many']],
+  poems: [
+    ['Twinkle, twinkle, little star,', 'How I wonder what you are!', 'Up above the world so high,', 'Like a diamond in the sky.'],
+    ['Humpty Dumpty sat on a wall,', 'Humpty Dumpty had a great fall.', "All the king's horses and all the king's men", "Couldn't put Humpty together again."],
+    ['Jack and Jill went up the hill', 'To fetch a pail of water.', 'Jack fell down and broke his crown,', 'And Jill came tumbling after.'],
+    ['Baa, baa, black sheep, have you any wool?', 'Yes sir, yes sir, three bags full;', 'One for the master, one for the dame,', 'And one for the little boy who lives down the lane.'],
+    ['Hickory dickory dock,', 'The mouse ran up the clock.', 'The clock struck one,', 'The mouse ran down,', 'Hickory dickory dock.']
+  ],
+  rhymePairs: [['cat', 'hat'], ['star', 'far'], ['high', 'sky'], ['rain', 'train'], ['box', 'fox'], ['tree', 'see'], ['ball', 'wall'], ['cake', 'lake'], ['sun', 'fun'], ['bed', 'red'], ['pen', 'hen'], ['dog', 'frog']],
+  grammarFill: [['A ____ is a name given to a person, place, animal or thing.', 'noun', 'verb'], ['Action words are called ____.', 'verbs', 'nouns'], ['The letters a, e, i, o, u are called ____.', 'vowels', 'consonants'], ['The letters of the English alphabet are in a fixed order called ____ order.', 'alphabetical', 'rhyming'], ['Words that end in similar sounds are called ____ words.', 'rhyming', 'naming'], ['We generally add s or es at the ____ to make a word plural.', 'end', 'start'], ['A ____ is a word that we use in place of a noun.', 'pronoun', 'verb'], ['There are ____ letters in the English alphabet.', '26', '21'], ['Names of particular persons or places are ____ nouns.', 'proper', 'common'], ['We use ____ before words starting with a vowel sound.', 'an', 'a']],
+  evsCats: [['Things used for bathing', ['soap', 'bucket', 'towel', 'mug']], ['Rooms in a house', ['kitchen', 'bedroom', 'bathroom', 'living room']], ['Body parts that come in twos', ['eyes', 'ears', 'hands', 'legs']], ['Clothes worn by both men and women', ['shirt', 'jeans', 'sweater', 'raincoat']], ['Sources of water', ['river', 'well', 'rain', 'pond']], ['Fruits', ['mango', 'apple', 'banana', 'grapes']], ['Pet animals', ['dog', 'cat', 'parrot', 'rabbit']], ['Wild animals', ['lion', 'tiger', 'bear', 'fox']], ['Means of transport', ['bus', 'train', 'bicycle', 'aeroplane']], ['Festivals', ['Diwali', 'Holi', 'Eid', 'Christmas']]],
+  evsFill: [['Brush your ____ twice a day.', 'teeth', 'hair'], ['We need ____ to breathe.', 'oxygen', 'smoke'], ['We wear ____ clothes in winter.', 'woollen', 'cotton'], ['Houses in hilly areas have ____ roofs.', 'sloping', 'flat'], ['We need water for ____.', 'cooking', 'flying'], ['Plants make their food in the ____.', 'leaves', 'roots'], ['A cow gives us ____.', 'milk', 'eggs'], ['The sun rises in the ____.', 'east', 'west'], ['We should eat ____ food.', 'healthy', 'stale']],
+  evsTF: [['We should throw wrappers and fruit peels in the dustbin.', 'True'], ['Every school has the same uniform.', 'False'], ['Living in a family makes us feel safe.', 'True'], ['The ocean is a man-made source of water.', 'False'], ['We eat breakfast in the morning.', 'True'], ['Plants do not need water.', 'False'], ['We should wash our hands before eating.', 'True']],
+  evsMatch: [['Gujiya', 'a sweet made at Holi'], ['raw food', 'fruits and salad'], ["father's brother", 'uncle'], ['umbrella', 'rainy day'], ['singing', 'a hobby'], ['school', 'a place to learn'], ['doctor', 'treats sick people']],
+  missing: ['river', 'water', 'plant', 'family', 'school', 'mango', 'tiger', 'house', 'flower', 'teacher', 'rabbit', 'pencil']
+};
+
+/* ---------- question types ---------- */
+// kind = how the question is drawn in the PDF; gen(r, cfg) → {items, ans}
+const T = {};
+const PER_ITEM = new Set(['g_fill', 'g_gender', 'g_alpha', 'g_cp', 'g_pronoun', 'g_adj', 'g_opposite', 'e_fill', 'e_match', 'e_tf', 'e_missing', 'e_oneword']);
+const PER_TWO = new Set(['g_plural', 'g_article', 'e_examples']);   // two items per mark … here: one mark per pair
+function def(id, o) { T[id] = Object.assign({ id, optional: false, anyN: 2 }, o); }
+
+// ===== MATHS =====
+def('m_fill', { subj: 'maths', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answer.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) {
+    const M = c.max, n1 = ri(r, 2, Math.min(9, Math.floor(M / 10))), n2 = ri(r, 1, 9), lo = ri(r, 1, Math.max(2, Math.floor(M / 10) - 1)) * 10;
+    const a = ri(r, 10, M - 10), b = a + ri(r, 3, 9);
+    const pool = [
+      [`${n1} tens and ${n2} ones = ________ [${n1 * 10 + n2} , ${n2 * 10 + n1}]`, String(n1 * 10 + n2)],
+      [M >= 100 ? 'The number 100 has ________ digits. [2 / 3]' : 'The number 45 has ________ digits. [2 / 3]', M >= 100 ? '3' : '2'],
+      [`Write any one number bigger than ${lo} and smaller than ${lo + 10}: ________ [${lo + 7} / ${lo + 11}]`, `any number from ${lo + 1} to ${lo + 9} (e.g. ${lo + 7})`],
+      [`Can we subtract ${b} from ${a}? ________ [yes / no]`, 'no'],
+      [`Can we subtract ${a} from ${b}? ________ [yes / no]`, 'yes'],
+      ...(M >= 100 ? [['The numbers from 90 to 99 are called the ________. [nineties / seventies]', 'nineties']] : [['The numbers from 20 to 29 are called the ________. [twenties / thirties]', 'twenties']]),
+      ['Fourth is an ________ number. [ordinal / cardinal]', 'ordinal'],
+      ['When we add zero to a number, the answer is the ________ number. [same / different]', 'same'],
+      ['Opposite sides of a ________ are equal. [rectangle / circle]', 'rectangle'],
+      ['A square has ________ equal sides. [3 / 4]', '4'],
+      ['Putting things together is called ________. [addition / subtraction]', 'addition'],
+      ['A ________ has no corners. [circle / rectangle]', 'circle'],
+      [`The number just after ${a} is ________. [${a + 1} / ${a - 1}]`, String(a + 1)],
+      [`The number just before ${b} is ________. [${b - 1} / ${b + 1}]`, String(b - 1)]
+    ];
+    const ch = pickN(r, pool, 5); return { items: ch.map(x => x[0]), ans: ch.map(x => x[1]) };
+  } });
+def('m_names', { subj: 'maths', name: 'Number names', marks: 5, instr: 'Write the number names of the following numbers.', kind: 'names', detect: /number names?/i,
+  gen(r, c) { const ns = []; while (ns.length < 5) { const n = ri(r, 11, c.max); if (!ns.includes(n)) ns.push(n); } return { items: ns.map(String), ans: ns.map(numName) }; } });
+def('m_heavy', { subj: 'maths', name: 'Heavier / lighter', marks: 3, instr: 'Write H for the heavier object and L for the lighter one.', kind: 'pairBoxes', detect: /heav(y|ier)|lighter/i,
+  gen(r) { const ps = pickN(r, BANK.heavyLight, 3).map(p => r() < .5 ? p : [p[1], p[0]]); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => { const h = BANK.heavyLight.find(q => q.includes(p[0])); return `${p[0]} – ${h[0] === p[0] ? 'H' : 'L'}, ${p[1]} – ${h[0] === p[1] ? 'H' : 'L'}`; }) }; } });
+def('m_compare', { subj: 'maths', name: 'Compare numbers (<, >, =)', marks: 4, instr: 'Compare the numbers using the symbols <, > or =.', kind: 'compare', detect: /compare|symbols?\s*<|<\s*,\s*>/i,
+  gen(r, c) { const it = []; for (let i = 0; i < 4; i++) { const a = ri(r, 1, c.max); const b = i === 2 ? a : ri(r, 1, c.max); it.push(`${a} | ${b}`); } return { items: it }; },
+  answer: it => it.map(s => { const [a, b] = s.split('|').map(x => +x.trim()); return a < b ? '<' : a > b ? '>' : '='; }) });
+def('m_order', { subj: 'maths', name: 'Smallest to biggest', marks: 2, instr: 'Arrange the numbers from the smallest to the biggest.', kind: 'order', detect: /smallest to (the )?biggest|ascending/i,
+  gen(r, c) { const it = []; for (let i = 0; i < 4; i++) { const n = i < 2 ? 3 : 4, s = new Set(); while (s.size < n) s.add(ri(r, 1, c.max - 1)); it.push([...s].join(' ')); } return { items: it }; },
+  answer: it => it.map(s => s.trim().split(/\s+/).map(Number).sort((a, b) => a - b).join(', ')) });
+def('m_orderdesc', { subj: 'maths', name: 'Biggest to smallest', marks: 2, instr: 'Arrange the numbers from the biggest to the smallest.', kind: 'order', detect: /biggest to (the )?smallest|descending/i,
+  gen(r, c) { const it = []; for (let i = 0; i < 4; i++) { const s = new Set(); while (s.size < 4) s.add(ri(r, 1, c.max - 1)); it.push([...s].join(' ')); } return { items: it }; },
+  answer: it => it.map(s => s.trim().split(/\s+/).map(Number).sort((a, b) => b - a).join(', ')) });
+def('m_capacity', { subj: 'maths', name: 'Capacity (more / less)', marks: 2, instr: 'Colour the container with more capacity.', kind: 'capacity', detect: /capacity|container/i,
+  gen(r) { const ps = pickN(r, BANK.capacity, 2); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => p[1]) }; } });
+def('m_length', { subj: 'maths', name: 'Length with a scale', marks: 4, instr: 'Look at the scale and write the lengths of the objects.', kind: 'ruler', detect: /length|scale|centimet/i,
+  gen(r) { const ps = pickN(r, BANK.rulerObj, 4); return { items: ps.map(p => `${p[0]} ${p[1]}`), ans: ps.map(p => `${p[0]} ${p[1]} cm`) }; } });
+def('m_answers', { subj: 'maths', name: 'Write the answers', marks: 2, instr: 'Write the answers.', kind: 'sums', detect: /write the answers/i,
+  gen(r, c) { const a = ri(r, 10, c.max - 2), b = ri(r, 10, c.max), d = ri(r, 10, c.max), e = ri(r, 10, c.max); return { items: [`${a} + 1`, `${b} - 1`, `0 + ${d}`, `${e} - ${e}`] }; },
+  answer: it => it.map(s => String(evalSimple(s))) });
+def('m_balance', { subj: 'maths', name: 'Balance (weights)', marks: 2, instr: 'Look at the balance and fill in the blanks.', kind: 'balance', detect: /balance/i, optional: true, anyN: 2,
+  gen(r) { const ps = pickN(r, BANK.balance, 4); return { items: ps.map(p => `${p[0]} | ${p[1]} | ${p[2]}`), ans: ps.map(p => `1 ${p[0]} = ${p[2]} ${p[1]}`) }; } });
+def('m_tick', { subj: 'maths', name: 'Tick the smallest number', marks: 1, instr: 'Tick (✓) the smallest number.', kind: 'tick', detect: /tick.*(smallest|biggest)|smallest number/i, optional: true, anyN: 2,
+  gen(r, c) { const it = []; for (let i = 0; i < 4; i++) { const s = new Set(); while (s.size < 3) s.add(ri(r, 1, c.max - 1)); it.push([...s].join(' ')); } return { items: it }; },
+  answer: it => it.map(s => String(Math.min(...s.trim().split(/\s+/).map(Number)))) });
+def('m_abacus', { subj: 'maths', name: 'Abacus (+ / −)', marks: 3, instr: 'Write the operation shown by the abacus.', kind: 'abacus', detect: /abacus/i,
+  gen(r) { const it = []; for (let i = 0; i < 3; i++) { const op = i === 1 ? '+' : '-'; const a = op === '+' ? ri(r, 2, 6) : ri(r, 5, 9), b = op === '+' ? ri(r, 1, 9 - a) : ri(r, 1, a - 1); it.push(`${a} ${op} ${b}`); } return { items: it }; },
+  answer: it => it.map(s => `${s.replace('-', '−')} = ${evalSimple(s)}`) });
+def('m_columns', { subj: 'maths', name: 'Add and subtract in columns', marks: 4, instr: 'Add and subtract in columns.', kind: 'columns', detect: /in columns/i,
+  gen(r, c) { const it = []; const M = c.max;
+    for (let i = 0; i < 4; i++) { let a, b; if (i === 3 && M >= 100) { a = ri(r, 60, 80); b = 100 - a; } else { a = ri(r, 10, Math.min(M, 99) - 20); b = ri(r, 10, Math.min(Math.min(M, 99) - a, 60)); if (b < 1) b = 1; } it.push(`${a} + ${b}`); }
+    for (let i = 0; i < 4; i++) { let a = i === 3 && M >= 100 ? 100 : ri(r, 30, Math.min(M, 99)), b = ri(r, 10, a - 5); it.push(`${a} - ${b}`); }
+    return { items: it }; },
+  answer: it => it.map(s => String(evalSimple(s))) });
+def('m_word', { subj: 'maths', name: 'Word problems', marks: 3, instr: 'Solve the word problems.', kind: 'word', detect: /word problem/i,
+  gen(r, c) { const M = Math.min(c.max, 99), nm = shuffle(r, NAMES);
+    const T3 = [
+      () => { const a = ri(r, 11, M / 2), b = ri(r, 11, M / 2); return [`There are ${a} desks in ${nm[0]}'s class and ${b} desks in ${nm[1]}'s class. How many desks are there in all?`, `${a} + ${b}`, 'desks in all']; },
+      () => { const a = ri(r, 30, M), b = ri(r, 10, a - 5); return [`${nm[2]} got a new set of ${a} crayons. She found that she had ${b} left after using some. How many crayons were used?`, `${a} - ${b}`, 'crayons were used']; },
+      () => { const a = ri(r, 11, M / 2), b = ri(r, 11, M / 2); return [`${a} girls and ${b} boys took part in the school's running race. How many children took part in all?`, `${a} + ${b}`, 'children took part in all']; },
+      () => { const a = ri(r, 20, M), b = ri(r, 5, a - 5); return [`There were ${a} birds sitting on a tree. ${b} birds flew away. How many birds are left on the tree?`, `${a} - ${b}`, 'birds are left']; },
+      () => { const a = ri(r, 11, M / 2), b = ri(r, 11, M / 2); return [`There are ${a} paintings in the art room. Students put ${b} more. How many paintings are there in all?`, `${a} + ${b}`, 'paintings in all']; },
+      () => { const a = ri(r, 20, M), b = ri(r, 5, a - 5); return [`Out of ${a} computers in the computer lab, ${b} are switched on. How many computers are switched off?`, `${a} - ${b}`, 'computers are off']; }
+    ];
+    const ch = pickN(r, T3, 3).map(f => f()); return { items: ch.map(x => `${x[0]} || ${x[1]} || ${x[2]}`) }; },
+  answer: it => it.map(s => { const p = s.split('||'); return `${evalSimple(p[1] || '0')} ${(p[2] || '').trim()}`; }) });
+def('m_numline', { subj: 'maths', name: 'Add using a number line', marks: 3, instr: 'Add the numbers using the number line and write the answers in the box.', kind: 'numline', detect: /number line/i,
+  gen(r) { const it = []; for (let i = 0; i < 3; i++) { const a = ri(r, 1, 7); it.push(`${a} + ${ri(r, 1, 10 - a)}`); } return { items: it }; }, answer: it => it.map(s => String(evalSimple(s))) });
+def('m_dots', { subj: 'maths', name: 'Subtract by crossing dots', marks: 3, instr: 'Subtract by crossing out the dots and write the answer.', kind: 'dots', detect: /crossing out|cross(ing)? out the dots/i,
+  gen(r) { const it = []; for (let i = 0; i < 3; i++) { const a = ri(r, 4, 10); it.push(`${a} - ${ri(r, 1, a - 1)}`); } return { items: it }; }, answer: it => it.map(s => String(evalSimple(s))) });
+def('m_circle', { subj: 'maths', name: 'Circle numbers smaller than', marks: 2, instr: '', kind: 'circleNums', detect: /circle the numbers/i,
+  gen(r) { const k = ri(r, 5, 9), s = new Set(); while (s.size < 10) s.add(ri(r, 0, 12)); return { items: [`${k} | ${[...s].join(' ')}`] }; },
+  answer: it => it.map(s => { const [k, ns] = s.split('|'); return ns.trim().split(/\s+/).map(Number).filter(n => n < +k).join(', '); }) });
+def('m_pattern', { subj: 'maths', name: 'Complete the pattern', marks: 4, instr: 'Complete the patterns.', kind: 'pattern', detect: /pattern/i,
+  gen(r) { const S = ['C', 'S', 'T', 'D', 'R']; const it = []; for (let i = 0; i < 4; i++) { const a = pick(r, S); let b = pick(r, S); while (b === a) b = pick(r, S); const u = i === 3 ? [a, a, b] : [a, b]; it.push((u.join('') + u.join('') + u.join('')).split('').join(' ')); } return { items: it }; },
+  answer: it => it.map(s => { const sh = { C: 'circle', S: 'square', T: 'triangle', D: 'diamond', R: 'star' }; const seq = s.trim().split(/\s+/); const unit = seq.length % 3 === 0 && seq[0] === seq[1] ? 3 : 2; return [seq[seq.length % unit], seq[(seq.length + 1) % unit]].map(x => sh[x]).join(', '); }) });
+def('m_beforeafter', { subj: 'maths', name: 'Before and after', marks: 2, instr: 'Write the number that comes before and after the given number.', kind: 'beforeAfter', detect: /before and after|comes before/i,
+  gen(r, c) { const it = []; for (let i = 0; i < 4; i++) it.push(String(ri(r, 2, c.max - 1))); return { items: it }; }, answer: it => it.map(s => `${+s - 1}, ${+s + 1}`) });
+def('m_counting', { subj: 'maths', name: 'Add / subtract by counting', marks: 3, instr: 'Add by counting forward and subtract by counting backward.', kind: 'counting', detect: /counting forward|forward counting|backward/i,
+  gen(r, c) { const a = ri(r, 10, c.max - 6), b = ri(r, 10, c.max - 6), d = ri(r, 15, c.max); return { items: [`${a} + ${ri(r, 2, 4)}`, `${b} + ${ri(r, 2, 5)}`, `${d} - ${ri(r, 2, 4)}`] }; }, answer: it => it.map(s => String(evalSimple(s))) });
+def('m_roll', { subj: 'maths', name: 'Objects which roll', marks: 2, instr: 'Circle the objects which roll down.', kind: 'wordcloud', detect: /roll down|which roll/i,
+  gen(r) { const y = pickN(r, BANK.roll.yes, 3), n = pickN(r, BANK.roll.no, 3); return { items: shuffle(r, [...y, ...n]), ans: [y.join(', ')] }; } });
+def('m_mle', { subj: 'maths', name: 'More, less or equal', marks: 3, instr: "Write 'M' for more, 'L' for less and 'E' for equal (compare the first group with the second).", kind: 'dotGroups', detect: /for more|more.*less.*equal/i,
+  gen(r) { const it = []; for (let i = 0; i < 3; i++) { const a = ri(r, 2, 9); const b = i === 2 ? a : ri(r, 2, 9); it.push(`${a} | ${b}`); } return { items: it }; },
+  answer: it => it.map(s => { const [a, b] = s.split('|').map(x => +x); return a > b ? 'M' : a < b ? 'L' : 'E'; }) });
+
+// ===== ENGLISH / GRAMMAR =====
+def('g_fill', { subj: 'english', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answers.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const ch = pickN(r, BANK.grammarFill, c.n || 5); return { items: ch.map(x => `${x[0].replace('____', '________')} (${r() < .5 ? x[1] + ' / ' + x[2] : x[2] + ' / ' + x[1]})`), ans: ch.map(x => x[1]) }; } });
+def('g_common', { subj: 'english', name: 'Circle the common nouns', marks: 3, instr: 'Circle the common nouns.', kind: 'wordcloud', detect: /circle the common noun/i,
+  gen(r) { const c = pickN(r, BANK.common, 4), p = pickN(r, BANK.proper, 4); return { items: shuffle(r, [...c, ...p]), ans: [c.join(', ')] }; } });
+def('g_gender', { subj: 'english', name: 'Match male and female nouns', marks: 4, instr: 'Match the male nouns with their female nouns.', kind: 'match', detect: /female noun|male noun|masculine|feminine/i,
+  gen(r, c) { const ps = pickN(r, BANK.genderPairs, c.n || 4); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('g_alpha', { subj: 'english', name: 'Alphabetical order', marks: 5, instr: 'Arrange the given words in alphabetical order.', kind: 'lineAns', detect: /alphabetical order/i,
+  gen(r, c) { const ch = pickN(r, BANK.alpha, c.n || 5); return { items: ch.map(x => shuffle(r, x).join(', ')) }; },
+  answer: it => it.map(s => s.split(',').map(x => x.trim()).sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1).join(', ')) });
+def('g_rhyme', { subj: 'english', name: 'Rhyming words from a poem', marks: 4, instr: 'Read the poem and circle the rhyming words. Then write them below.', kind: 'poem', detect: /rhym/i,
+  gen(r) { const p = pick(r, BANK.poems); return { items: p.slice(), ans: ['rhyming pairs: ' + rhymeOf(p)] }; } });
+def('g_cp', { subj: 'english', name: 'Common or proper noun', marks: 3, instr: 'Write Common or Proper next to each noun.', kind: 'twoColBlank', detect: /common or proper/i,
+  gen(r, c) { const h = Math.ceil((c.n || 6) / 2); const ws = shuffle(r, [...pickN(r, BANK.common, h), ...pickN(r, BANK.proper, (c.n || 6) - h)]); return { items: ws, ans: ws.map(w => BANK.proper.includes(w) ? 'proper' : 'common') }; } });
+def('g_plural', { subj: 'english', name: 'Singular and plural', marks: 3, instr: 'Write the singular or plural of the given words.', kind: 'table2', detect: /singular|plural/i,
+  gen(r, c) { const ps = pickN(r, BANK.plural, Math.max(4, (c.n || 3) * 2)); return { items: ps.map((p, i) => i % 2 ? `? | ${p[1]}` : `${p[0]} | ?`), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('g_pronoun', { subj: 'english', name: 'Rewrite using pronouns', marks: 4, instr: 'Rewrite the following sentences using a pronoun (he, she, it, we, they) in place of the naming words.', kind: 'lineAns', detect: /pronoun/i,
+  gen(r, c) { const ps = pickN(r, BANK.pronoun, c.n || 4); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+def('g_adj', { subj: 'english', name: 'Fill in the correct adjective', marks: 4, instr: 'Fill in the blanks with the correct adjective.', kind: 'list', detect: /adjective/i,
+  gen(r, c) { const ps = pickN(r, BANK.adjective, c.n || 4); return { items: ps.map(p => `${p[0].replace('____', '________')} (${r() < .5 ? p[1] + ' / ' + p[2] : p[2] + ' / ' + p[1]})`), ans: ps.map(p => p[1]) }; } });
+def('g_vowel', { subj: 'english', name: 'Words starting with a vowel sound', marks: 2, instr: 'Circle the words which start with a vowel sound.', kind: 'wordcloud', detect: /vowel sound/i,
+  gen(r) { const y = pickN(r, BANK.vowelWords.yes, 4), n = pickN(r, BANK.vowelWords.no, 4); return { items: shuffle(r, [...y, ...n]), ans: [y.join(', ')] }; } });
+def('g_article', { subj: 'english', name: 'Use a or an', marks: 3, instr: "Write 'a' or 'an' before each word.", kind: 'twoColBlank', detect: /\ba or an\b|article/i,
+  gen(r, c) { const ps = pickN(r, BANK.article, Math.max(4, (c.n || 3) * 2)); return { items: ps.map(p => p[0]), ans: ps.map(p => `${p[1]} ${p[0]}`), pre: true }; } });
+def('g_opposite', { subj: 'english', name: 'Opposites', marks: 4, instr: 'Match the words with their opposites.', kind: 'match', detect: /opposite/i,
+  gen(r, c) { const ps = pickN(r, BANK.opposites, c.n || 4); return { items: ps.map(p => p.join(' | ')), ans: ps.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('g_onemany', { subj: 'english', name: 'One or many', marks: 2, instr: "Write 'one' or 'many'.", kind: 'twoColBlank', detect: /one or many|\bone\b.*\bmany\b/i,
+  gen(r) { const ps = pickN(r, BANK.oneMany, 4); return { items: ps.map(p => p[0]), ans: ps.map(p => p[1]) }; } });
+
+// ===== EVS (uses the lesson text when lesson pages are uploaded) =====
+def('e_fill', { subj: 'evs', name: 'Fill in the blanks', marks: 5, instr: 'Fill in the blanks with the correct answer.', kind: 'list', detect: /fill in the blanks/i,
+  gen(r, c) { const N = c.n || 5; const L = lessonFill(r, N); const need = N - L.length; const B = pickN(r, BANK.evsFill, need).map(x => [`${x[0].replace('____', '________')} (${r() < .5 ? x[1] + ' / ' + x[2] : x[2] + ' / ' + x[1]})`, x[1]]); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+def('e_match', { subj: 'evs', name: 'Match the pairs', marks: 5, instr: 'Match the pairs.', kind: 'match', detect: /match the pair|match the following/i,
+  gen(r, c) { const N = c.n || 5; const L = lessonMatch(r, N); const B = pickN(r, BANK.evsMatch, N - L.length); const all = [...L, ...B]; return { items: all.map(p => p.join(' | ')), ans: all.map(p => `${p[0]} – ${p[1]}`) }; } });
+def('e_tf', { subj: 'evs', name: 'True or false', marks: 5, instr: 'Write whether the following sentences are true or false.', kind: 'tf', detect: /true or false/i,
+  gen(r, c) { const N = c.n || 5; const L = lessonTF(r, N); const B = pickN(r, BANK.evsTF, N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+def('e_examples', { subj: 'evs', name: 'Give two examples', marks: 4, instr: 'Write two examples of each of the following.', kind: 'examples', detect: /two examples/i,
+  gen(r, c) { const N = Math.max(2, Math.round((c.n || 4) / 1)); const L = lessonCats(r, Math.min(N, 3)); const B = pickN(r, BANK.evsCats, N - L.length); const all = [...L, ...B]; return { items: all.map(x => x[0]), ans: all.map(x => x[1].slice(0, 2).join(', ')) }; } });
+def('e_missing', { subj: 'evs', name: 'Missing letters', marks: 3, instr: 'Fill in the missing letters to make words.', kind: 'missing', detect: /missing letters?/i,
+  gen(r, c) { const words = [...lessonWords(r, 6), ...pickN(r, BANK.missing, 8)].filter((w, i, a) => a.indexOf(w) === i && w.length >= 4).slice(0, c.n || 3); return { items: words.map(w => hideLetters(r, w)), ans: words }; } });
+def('e_oneword', { subj: 'evs', name: 'Answer in one word', marks: 3, instr: 'Answer in one word.', kind: 'lineAns', detect: /one word/i,
+  gen(r, c) { const N = c.n || 3; const L = lessonOneWord(r, Math.min(N, 3)); const B = [['Which animal gives us milk?', 'cow'], ['What do we use to brush our teeth?', 'toothbrush'], ['Which season is the hottest?', 'summer'], ['Where do fish live?', 'water'], ['Which part of a plant is under the soil?', 'root']]; const all = [...L, ...pickN(r, B, Math.max(0, N - L.length))]; return { items: all.map(x => x[0]), ans: all.map(x => x[1]) }; } });
+
+/* ---------- helpers using the uploaded lesson ---------- */
+function goodSent(s) {
+  const w = s.split(/\s+/); if (w.length < 5 || w.length > 18) return false;
+  if (!/^[A-Z]/.test(s) || !/[.!?]$/.test(s) || /^(they|these|this|it|so|also|those)\b/i.test(s)) return false;
+  const LS = typeof LEX_SET !== 'undefined' ? LEX_SET : null; if (!LS) return true;
+  return w.every(x => { const c = x.toLowerCase().replace(/[^a-z]/g, ''); return !c || (LS.has(c) && (c.length > 2 || /^(a|i|of|to|in|on|by|us|we|as|is|an|my|it|be|do|so|go|up|or|no)$/.test(c))); });
+}
+function lessonSentences() { const an = QP.lesson; if (!an) return []; return an.sections.flatMap(s => s.sentences || []).filter(goodSent); }
+const CATRE = /\b(roots?|stems?|leaves|leaf|flowers?|fruits?|vegetables?|seeds?|grains?|pulses|spices?|oils?|beverages?|drinks?|medicines?|fibres?|fibers?|animals?|birds?|insects?|trees?)\b/i;
+function catName(title) {
+  const m = (title || '').match(CATRE); if (!m) { const w = (title || '').trim().split(/\s+/); return w.length >= 2 && w.length <= 4 && !/\beat/i.test(title) ? title : ''; }
+  let c = m[1].toLowerCase(); if (!/s$/.test(c) && c !== 'leaf') c += 's'; if (c === 'leaf') c = 'leaves'; if (c === 'seeds') c = 'grains';
+  return /\beat/i.test(title) && !/grain/.test(c) ? c + ' we eat' : c;
+}
+const QSTOP = new Set('they them their there these those this that with from have many some other also very used uses make made give gives take things thing parts part about into which what when where were been being your ours plants'.split(' '));
+function keyWord(s) { const ws = s.replace(/[^A-Za-z ]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !QSTOP.has(w.toLowerCase()) && /^[a-z]/.test(w)); return ws.sort((a, b) => b.length - a.length)[0]; }
+function lessonFill(r, n) {
+  const ss = shuffle(r, lessonSentences()), keys = ss.map(keyWord).filter(Boolean), out = [];
+  for (const s of ss) { const k = keyWord(s); if (!k) continue; const other = keys.find(x => x !== k && x.length > 3); if (!other) continue; out.push([`${s.replace(new RegExp('\\b' + k + '\\b'), '________')} (${r() < .5 ? k + ' / ' + other : other + ' / ' + k})`, k]); if (out.length >= n) break; }
+  return out;
+}
+function lessonTF(r, n) {
+  const ss = shuffle(r, lessonSentences()), out = [];
+  ss.forEach((s, i) => { if (out.length >= n) return; if (i % 2 === 0) out.push([s, 'True']); else { const k = keyWord(s), o = ss.map(keyWord).find(x => x && x !== k); if (k && o) out.push([s.replace(new RegExp('\\b' + k + '\\b'), o), 'False']); } });
+  return out;
+}
+function lessonGroups() { const an = QP.lesson; if (!an) return []; return an.sections.flatMap(s => (s.groups || []).map(g => ({ title: catName(g.title || s.title), items: g.items.map(i => i.text).filter(t => t.length >= 3) }))).filter(g => g.title && g.items.length >= 2); }
+function lessonCats(r, n) { return shuffle(r, lessonGroups()).slice(0, n).map(g => [g.title.charAt(0).toUpperCase() + g.title.slice(1), g.items]); }
+function lessonMatch(r, n) { const out = []; lessonGroups().forEach(g => g.items.forEach(it => out.push([it, g.title.toLowerCase()]))); const seen = new Set(); return shuffle(r, out).filter(p => !seen.has(p[1]) && seen.add(p[1])).slice(0, n); }
+function lessonWords(r, n) { return shuffle(r, lessonGroups().flatMap(g => g.items).filter(w => /^[A-Za-z]{4,9}$/.test(w))).slice(0, n).map(w => w.toLowerCase()); }
+function lessonOneWord(r, n) { return shuffle(r, lessonGroups()).slice(0, n).map(g => [`Name one of the ${g.title.toLowerCase()}.`, g.items.join(' / ')]); }
+function hideLetters(r, w) { return w.split('').map((ch, i) => i > 0 && i < w.length && /[aeiou]/.test(ch) ? '_' : ch).join(' ').toUpperCase().replace(/^(.)/, m => m); }
+function rhymeOf(lines) { const ends = lines.map(l => l.replace(/[^A-Za-z ]/g, '').trim().split(' ').pop().toLowerCase()); const pairs = []; for (let i = 0; i < ends.length - 1; i += 2) pairs.push(ends[i] + '–' + ends[i + 1]); return pairs.join(', '); }
+function evalSimple(s) { const m = String(s).replace(/[−–]/g, '-').match(/(\d+)\s*([+\-])\s*(\d+)/); if (!m) return ''; return m[2] === '+' ? +m[1] + +m[3] : +m[1] - +m[3]; }
+
+/* ---------- subject + question-type detection from the photos ---------- */
+const SUBJ_ORDER = {
+  maths: ['m_fill', 'm_names', 'm_heavy', 'm_compare', 'm_order', 'm_capacity', 'm_length', 'm_answers', 'm_balance', 'm_tick', 'm_abacus', 'm_columns', 'm_word', 'm_numline', 'm_dots', 'm_circle', 'm_pattern', 'm_beforeafter', 'm_counting', 'm_mle', 'm_roll', 'm_orderdesc'],
+  english: ['g_fill', 'g_common', 'g_gender', 'g_alpha', 'g_rhyme', 'g_cp', 'g_plural', 'g_pronoun', 'g_adj', 'g_vowel', 'g_article', 'g_opposite', 'g_onemany'],
+  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword']
+};
+const SUBJ_DEFAULT = {   // the sample paper's set (Maths) and sensible sets for the others
+  maths: ['m_fill', 'm_names', 'm_heavy', 'm_compare', 'm_order', 'm_capacity', 'm_length', 'm_answers', 'm_balance', 'm_tick', 'm_abacus', 'm_columns', 'm_word'],
+  english: ['g_fill', 'g_common', 'g_gender', 'g_alpha', 'g_rhyme', 'g_cp', 'g_plural', 'g_pronoun', 'g_adj', 'g_vowel'],
+  evs: ['e_fill', 'e_match', 'e_tf', 'e_examples', 'e_missing', 'e_oneword']
+};
+const SUBJ_NAME = { maths: 'Maths', english: 'English Grammar', evs: 'EVS' };
+function detectSubject(t) {
+  const l = t.toLowerCase();
+  const sub = l.match(/sub\s*[:\-;.]*\s*[:\-]?\s*(maths?|mathematics|grammar|english|evs|e\.v\.s|science)/);
+  if (sub) return /math/.test(sub[1]) ? 'maths' : /gram|eng/.test(sub[1]) ? 'english' : 'evs';
+  const sc = { maths: (l.match(/\b(add|subtract|tens|ones|number|numbers|abacus|columns|digits?|count)\b/g) || []).length + (l.match(/\d+\s*[+\-=]\s*\d+/g) || []).length * 2,
+    english: (l.match(/\b(noun|nouns|verb|pronoun|adjective|vowel|rhyming|alphabetical|plural|singular|sentence)\b/g) || []).length * 2,
+    evs: (l.match(/\b(plant|plants|animal|animals|water|family|food|house|body|clothes|air|leaves|roots|festival|school)\b/g) || []).length };
+  return Object.entries(sc).sort((a, b) => b[1] - a[1])[0][0];
+}
+function detectTypes(t, subj) { return SUBJ_ORDER[subj].filter(id => T[id].detect && T[id].detect.test(t)); }
+function detectHeader(t) {
+  const lines = t.split('\n').map(x => x.trim()).filter(Boolean);
+  let school = (lines.find(l => /SCHOOL/.test(l) && l.replace(/[^A-Z]/g, '').length > 8) || '').replace(/[^A-Za-z ,.'&-]/g, '').replace(/\s+/g, ' ').trim();
+  school = school.split(' ').filter((w, i, a) => !(i === 0 && w.length <= 2)).join(' ').replace(/^[^A-Z]+/, '');
+  const sem = (t.match(/semester\s*[-–]?\s*(i{1,3}|[12])/i) || [])[1];
+  const yr = (t.match(/\((20\d\d\s*-\s*\d\d)\)/) || [])[1];
+  const cls = (t.match(/class\s*:?\s*(\d)/i) || t.match(/\b([1-5])\s*(st|nd|rd|th)\b/i) || [])[1];
+  return { school, sem, yr, cls };
+}
+function detectMax(t) { const ns = (t.match(/\b\d{1,3}\b/g) || []).map(Number).filter(n => n <= 1000 && n !== 2026 && n !== 2027); const big = ns.filter(n => n > 20 && n <= 100).length; return big > 8 ? 100 : 50; }
+
+/* ---------- building the paper ---------- */
+function newQ(type, seed) {
+  const t = T[type]; const q = { id: QP.nextId++, type, name: t.name, instr: t.instr, marks: t.marks, optional: t.optional, anyN: t.anyN, on: true, seed: seed || Math.floor(Math.random() * 1e6) };
+  regen(q, true); return q;
+}
+function regen(q, keepSeed) {
+  if (!keepSeed) q.seed = Math.floor(Math.random() * 1e6);
+  const t = T[q.type], g = t.gen(rng(q.seed + 7), QP.cfg);
+  q.items = g.items; q.ans = g.ans || null; q.pre = !!g.pre;
+  if (q.type === 'm_circle') q.instr = `Circle the numbers which are smaller than ${q.items[0].split('|')[0].trim()}.`;
+}
+function fitItems(q) { if (!PER_ITEM.has(q.type) && !PER_TWO.has(q.type)) return; QP.cfg.n = Math.max(1, Math.min(10, PER_TWO.has(q.type) ? Math.ceil(q.marks / 2) : q.marks)); regen(q, true); QP.cfg.n = 0; }
+function answersOf(q) { const t = T[q.type]; return t.answer ? t.answer(q.items) : (q.ans || []); }
+function buildPaper() {
+  const subj = QP.subject, target = +$('#qp_marks').value || 40;
+  const found = detectTypes(QP.text, subj);
+  const base = SUBJ_DEFAULT[subj].slice();
+  found.forEach(id => { if (!base.includes(id)) base.push(id); });
+  const ordered = SUBJ_ORDER[subj].filter(id => base.includes(id));
+  QP.found = new Set(found);
+  // the paper follows the sample paper's set; extra kinds found in the photos are listed (unticked) to swap in
+  const def = SUBJ_DEFAULT[subj];
+  const qs = ordered.map(id => newQ(id));
+  qs.forEach(q => { q.on = def.includes(q.type); });
+  const on = () => qs.filter(q => q.on);
+  let total = on().reduce((a, q) => a + q.marks, 0);
+  for (let i = qs.length - 1; i >= 0 && total > target; i--) if (qs[i].on && !QP.found.has(qs[i].type) && on().length > 6) { qs[i].on = false; total -= qs[i].marks; }
+  while (total > target) { const q = on().reduce((a, b) => b.marks > a.marks ? b : a); q.marks--; total--; }
+  let k = 0; const ons = on(); while (total < target && k < 200 && ons.length) { const q = ons[k % ons.length]; if (q.marks < 8) { q.marks++; total++; } k++; }
+  qs.forEach(q => fitItems(q));
+  // show the paper's questions first, then the extra ones to choose from
+  QP.qs = [...qs.filter(q => q.on), ...qs.filter(q => !q.on)];
+}
+
+/* ---------- editor UI ---------- */
+const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function totalMarks() { return QP.qs.filter(q => q.on).reduce((a, q) => a + (+q.marks || 0), 0); }
+function renderEditor() {
+  const box = $('#qp_list'); box.innerHTML = '';
+  let L = 0;
+  QP.qs.forEach((q, i) => {
+    const d = document.createElement('div'); d.className = 'qcard' + (q.on ? '' : ' off');
+    const letter = q.on ? 'Question – ' + LET[L++] : 'Not in paper';
+    d.innerHTML = `<div class="qhead"><label class="qon"><input type="checkbox" ${q.on ? 'checked' : ''}> <b>${letter}</b></label>
+      <span class="qname">${esc(q.name)}${QP.found && QP.found.has(q.type) ? ' <span class="qfound" title="This kind of question is in your photos">from your photos</span>' : ''}</span>
+      <span class="qctl"><label>Marks <input type="number" class="qm" min="0" max="20" value="${q.marks}"></label>
+      <label class="qopt"><input type="checkbox" class="qo" ${q.optional ? 'checked' : ''}> Optional: attempt any <input type="number" class="qn" min="1" max="10" value="${q.anyN}"></label>
+      <button class="qb qre" title="Make new numbers / words">🔄 new</button><button class="qb qup" title="Move up">↑</button><button class="qb qdn" title="Move down">↓</button><button class="qb qdel" title="Remove">✕</button></span></div>
+      <input class="qinstr" value="${esc(q.instr)}">
+      <textarea class="qitems" rows="${Math.min(8, q.items.length + 1)}" title="One item per line. You can edit these.">${esc(q.items.join('\n'))}</textarea>
+      <div class="qans"><b>Answer:</b> ${esc(answersOf(q).join(' | '))}</div>`;
+    d.querySelector('.qon input').onchange = e => { q.on = e.target.checked; if (q.on) { const idx = QP.qs.indexOf(q); const lastOn = QP.qs.map(x => x.on && x !== q).lastIndexOf(true); QP.qs.splice(idx, 1); QP.qs.splice(lastOn + 1, 0, q); } renderEditor(); };
+    d.querySelector('.qm').onchange = e => { q.marks = +e.target.value; if (PER_ITEM.has(q.type) || PER_TWO.has(q.type)) { fitItems(q); renderEditor(); } else updTotal(); };
+    d.querySelector('.qo').onchange = e => { q.optional = e.target.checked; };
+    d.querySelector('.qn').onchange = e => { q.anyN = +e.target.value; };
+    d.querySelector('.qre').onclick = () => { regen(q); fitItems(q); renderEditor(); };
+    d.querySelector('.qup').onclick = () => { if (i > 0) { [QP.qs[i - 1], QP.qs[i]] = [QP.qs[i], QP.qs[i - 1]]; renderEditor(); } };
+    d.querySelector('.qdn').onclick = () => { if (i < QP.qs.length - 1) { [QP.qs[i + 1], QP.qs[i]] = [QP.qs[i], QP.qs[i + 1]]; renderEditor(); } };
+    d.querySelector('.qdel').onclick = () => { QP.qs.splice(i, 1); renderEditor(); };
+    d.querySelector('.qinstr').onchange = e => { q.instr = e.target.value; };
+    d.querySelector('.qitems').onchange = e => { q.items = e.target.value.split('\n').map(x => x.trim()).filter(Boolean); q.ans = T[q.type].answer ? null : q.ans; renderEditor(); };
+    box.appendChild(d);
+  });
+  // add-question menu
+  const sel = $('#qp_add'); sel.innerHTML = '<option value="">➕ Add a question…</option>' + Object.values(T).filter(t => t.subj === QP.subject).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('') + '<option value="__other">── other subjects ──</option>' + Object.values(T).filter(t => t.subj !== QP.subject).map(t => `<option value="${t.id}">${esc(SUBJ_NAME[t.subj] + ': ' + t.name)}</option>`).join('');
+  updTotal();
+}
+function updTotal() {
+  const t = totalMarks(), target = +$('#qp_marks').value || 40;
+  const el = $('#qp_total'); el.textContent = `Total: ${t} / ${target} marks`; el.className = 'qtotal ' + (t === target ? 'ok' : 'bad');
+}
+
+/* ---------- PDF ---------- */
+const OR = [214, 110, 30];   // orange boxes like the sample
+async function makePDF(withKey) {
+  await loadScript2(window.LIB.jspdf);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const PW = 210, PH = 297, ML = 16, MR = 16, CW = PW - ML - MR;
+  let y = 16, page = 1;
+  const footer = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(150); doc.text('Page ' + page, PW / 2, PH - 8, { align: 'center' }); doc.setTextColor(0); };
+  const newPage = () => { footer(); doc.addPage(); page++; y = 16; };
+  const need = h => { if (y + h > PH - 16) newPage(); };
+  const box = (x, yy, w, h) => { doc.setDrawColor(...OR); doc.setLineWidth(0.4); doc.rect(x, yy, w, h); doc.setDrawColor(0); };
+  const txt = (s, x, yy, o = {}) => { doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || 10.5); doc.text(fix(s), x, yy, o.align ? { align: o.align, maxWidth: o.maxWidth } : (o.maxWidth ? { maxWidth: o.maxWidth } : undefined)); };
+  const fix = s => String(s).replace(/[−]/g, '-').replace(/✓/g, 'v').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  const wrap = (s, w, size = 10.5) => { doc.setFontSize(size); return doc.splitTextToSize(fix(s), w); };
+  const c = QP.cfg;
+  // header
+  txt(c.school || 'SCHOOL NAME', PW / 2, y + 2, { bold: true, size: 15, align: 'center' }); y += 8;
+  txt(`${c.exam}  |  Sub: ${c.subjectName}`, PW / 2, y, { bold: true, size: 10.5, align: 'center' }); y += 4;
+  doc.setLineWidth(0.6); doc.line(ML, y, PW - MR, y); y += 6;
+  txt(`Class: ${c.cls}`, ML, y); txt(`Time: ${c.time}`, ML + 45, y); txt(`Marks: ${c.marks}`, ML + 85, y); txt(`Date: ${c.date}`, ML + 125, y); y += 8;
+  txt('Name: ______________________________________', ML, y); txt('Roll No: ______', ML + 125, y); y += 4;
+  doc.setLineWidth(0.6); doc.line(ML, y, PW - MR, y); y += 8;
+  let L = 0;
+  for (const q of QP.qs.filter(q => q.on)) {
+    const head = `Question – ${LET[L++]}`;
+    need(22);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text(head, ML, y);
+    const hw = doc.getTextWidth(head + ' ');
+    doc.setFontSize(9.5); doc.text(`(${q.marks} mark${q.marks === 1 ? '' : 's'})`, ML + hw, y); y += 5.5;
+    const ins = q.instr + (q.optional ? `  (Attempt any ${q.anyN})` : '');
+    wrap(ins, CW).forEach(l => { txt(l, ML, y); y += 5; }); y += 1.5;
+    drawQ(q);
+    y += 6;
+  }
+  need(12); txt('*** All the Best ***', PW / 2, y + 4, { bold: true, align: 'center' });
+  if (withKey) {
+    newPage();
+    txt('ANSWER KEY – Teacher Copy', PW / 2, y + 2, { bold: true, size: 14, align: 'center' }); y += 12;
+    let K = 0;
+    for (const q of QP.qs.filter(q => q.on)) {
+      const a = answersOf(q).map((x, i) => `${i + 1}) ${x}`).join('   ');
+      const lines = wrap(`${LET[K++]}: ${a}`, CW, 10);
+      need(lines.length * 5 + 3);
+      lines.forEach((l, i) => { if (i === 0) { const [h, ...rest] = l.split(':'); txt(h + ':', ML, y, { bold: true, size: 10 }); txt(rest.join(':'), ML + doc.getTextWidth(h + ': ') , y, { size: 10 }); } else txt(l, ML, y, { size: 10 }); y += 5; });
+      y += 2;
+    }
+  }
+  footer();
+  return doc;
+
+  function drawQ(q) {
+    const it = q.items, k = T[q.type].kind;
+    if (k === 'list') { it.forEach((s, i) => { const ls = wrap(`${i + 1}) ${s}`, CW - 4); need(ls.length * 5.5); ls.forEach(l => { txt(l, ML + 2, y); y += 5.5; }); }); }
+    else if (k === 'names') { it.forEach((s, i) => { need(6.5); txt(`${i + 1}) ${s} – ______________________________`, ML + 2, y); y += 6.5; }); }
+    else if (k === 'lineAns') { it.forEach((s, i) => { const ls = wrap(`${i + 1}) ${s}`, CW - 4); need(ls.length * 5.5 + 9); ls.forEach(l => { txt(l, ML + 2, y); y += 5.5; }); txt('Ans:- _________________________________________________', ML + 2, y + 2); y += 9; }); }
+    else if (k === 'pairBoxes') { it.forEach((s, i) => { need(9); const [a, b] = s.split('|').map(x => x.trim()); txt(`${i + 1}) ${a}`, ML + 25, y + 4); box(ML + 72, y, 12, 6); txt(b, ML + 100, y + 4); box(ML + 140, y, 12, 6); y += 9; }); }
+    else if (k === 'compare') { it.forEach((s, i) => { need(9); const [a, b] = s.split('|').map(x => x.trim()); txt(`${i + 1}) ${a}`, ML + 50, y + 4); box(ML + 75, y, 14, 7); txt(b, ML + 98, y + 4); y += 9.5; }); }
+    else if (k === 'order') { it.forEach(s => { need(12); const ns = s.trim().split(/\s+/); txt(ns.join('   '), ML + 20, y + 4.5); doc.setLineWidth(0.4); doc.line(ML + 82, y + 3.2, ML + 92, y + 3.2); doc.line(ML + 92, y + 3.2, ML + 89.5, y + 1.6); doc.line(ML + 92, y + 3.2, ML + 89.5, y + 4.8); ns.forEach((n, j) => box(ML + 100 + j * 11, y, 11, 7)); y += 12; }); }
+    else if (k === 'sums') { it.forEach((s, i) => { if (i % 2 === 0) need(10); const x0 = ML + 15 + (i % 2) * 85; txt(`${i + 1}) ${s.replace('-', '-')} =`, x0, y + 4.5); box(x0 + 40, y, 18, 7); if (i % 2 === 1 || i === it.length - 1) y += 10; }); }
+    else if (k === 'tick') { it.forEach((s, i) => { need(8); txt(`${i + 1})`, ML + 40, y + 3); s.trim().split(/\s+/).forEach((n, j) => txt(`( ${n} )`, ML + 52 + j * 20, y + 3)); y += 8; }); }
+    else if (k === 'capacity') { need(42); it.forEach((s, i) => { const [a, b] = s.split('|').map(x => x.trim()); const x0 = ML + i * (CW / 2) + 2, w = CW / 2 - 6; box(x0, y, w, 38); drawContainer(x0 + w * 0.28, y + 33, 'small', a); drawContainer(x0 + w * 0.7, y + 33, 'big', b); }); y += 42; }
+    else if (k === 'ruler') { it.forEach((s, i) => { need(24); const m = s.match(/^(.*?)\s+(\d+)$/) || [s, s, 5]; const obj = m[1], cm = +m[2]; txt(`${i + 1}) Length = ________ centimetres`, ML + 2, y + 3); y += 6; const u = 9.4, x0 = ML + 6; drawObject(obj, x0, y + 1, cm * u); y += 8; drawRuler(x0, y, u); y += 10; }); }
+    else if (k === 'balance') { need(64); it.forEach((s, i) => { const [a, b, n] = s.split('|').map(x => x.trim()); const col = i % 2, x0 = ML + col * (CW / 2), yy = y + Math.floor(i / 2) * 32; drawBalance(x0 + 4, yy, a, b, +n); doc.setFontSize(9); txt(`Weight of 1 ${a} = Weight of ____ ${b}.`, x0 + 2, yy + 28, { size: 9, maxWidth: CW / 2 - 6 }); }); y += Math.ceil(it.length / 2) * 32 + 2; }
+    else if (k === 'abacus') { need(40); it.forEach((s, i) => { const x0 = ML + 8 + i * (CW / 3); drawAbacus(x0, y, s); }); y += 40; }
+    else if (k === 'columns') { const add = it.filter(s => s.includes('+')), sub = it.filter(s => !s.includes('+')); if (add.length) { need(36); txt('Add in columns.', ML, y, { bold: true, size: 10 }); y += 4; drawCols(add, '+'); } if (sub.length) { need(36); txt('Subtract in columns.', ML, y, { bold: true, size: 10 }); y += 4; drawCols(sub, '-'); } }
+    else if (k === 'word') { it.forEach((s, i) => { const [text, op, unit] = s.split('||').map(x => (x || '').trim()); const ls = wrap(`${i + 1}) ${text}`, CW - 52); need(Math.max(ls.length * 5 + 16, 28)); const y0 = y; ls.forEach(l => { txt(l, ML + 2, y); y += 5; }); y += 3; box(ML + 6, y, 22, 7); txt(unit + '.', ML + 31, y + 5); const m = op.match(/(\d+)\s*([+\-])\s*(\d+)/); if (m) drawHTO(ML + CW - 40, y0 - 3, m[1], m[3], m[2]); y = Math.max(y + 10, y0 + 30); }); }
+    else if (k === 'numline') { it.forEach((s, i) => { need(22); txt(`${i + 1}) ${s} =`, ML + 2, y + 4); box(ML + 24, y, 12, 7); y += 11; drawNumberLine(ML + 10, y + 4, 0, 10, 15); y += 12; }); }
+    else if (k === 'dots') { need(26); it.forEach((s, i) => { const [a, b] = s.split('-').map(x => +x.trim()); const x0 = ML + 4 + i * (CW / 3); for (let d = 0; d < a; d++) { doc.setFillColor(40); doc.circle(x0 + 4 + (d % 5) * 7, y + 3 + Math.floor(d / 5) * 7, 2, 'F'); } box(x0, y + 16, 22, 7); txt(`${a} - ${b} =`, x0 + 3, y + 21); box(x0 + 24, y + 16, 10, 7); }); y += 26; }
+    else if (k === 'circleNums') { need(24); const ns = it[0].split('|')[1].trim().split(/\s+/); doc.setDrawColor(0); doc.roundedRect(ML + 10, y, CW - 20, 20, 5, 5); ns.forEach((n, j) => txt(n, ML + 20 + j * ((CW - 40) / ns.length), y + 8 + (j % 2) * 7, { size: 12 })); y += 24; }
+    else if (k === 'pattern') { it.forEach((s, i) => { need(13); const seq = s.trim().split(/\s+/); seq.forEach((c2, j) => drawShape(c2, ML + 10 + j * 13, y + 4, 4.5)); const x1 = ML + 10 + seq.length * 13; for (let b = 0; b < 2; b++) { doc.line(x1 + b * 16, y + 9, x1 + b * 16 + 12, y + 9); } y += 13; }); }
+    else if (k === 'beforeAfter') { need(12); it.forEach((s, i) => { const x0 = ML + 4 + i * (CW / it.length); txt(`${i + 1})`, x0, y + 5); box(x0 + 7, y, 11, 7); txt(s, x0 + 21, y + 5); box(x0 + 21 + doc.getTextWidth(s) + 3, y, 11, 7); }); y += 12; }
+    else if (k === 'counting') { it.forEach((s, i) => { need(18); const v = evalSimple(s), a = +s.match(/\d+/)[0], n = Math.abs(v - a); txt(`${i + 1}) ${s} =`, ML + 2, y + 5); box(ML + 30, y, 14, 7); y += 10; txt(String(a), ML + 12, y + 3); for (let j = 0; j < n; j++) { doc.setDrawColor(...OR); doc.circle(ML + 26 + j * 12, y + 2, 4.5); } doc.setDrawColor(0); y += 9; }); }
+    else if (k === 'wordcloud') { need(24); doc.setDrawColor(0); doc.roundedRect(ML + 6, y, CW - 12, 20, 6, 6); it.forEach((w, j) => { const per = Math.ceil(it.length / 2); txt(w, ML + 16 + (j % per) * ((CW - 30) / per), y + 8 + Math.floor(j / per) * 8, { size: 11 }); }); y += 24; }
+    else if (k === 'match') { const left = it.map(s => s.split('|')[0].trim()), right = shuffle(rng(q.seed + 3), it.map(s => s.split('|')[1].trim())); need(left.length * 8 + 4); txt('A', ML + 20, y, { bold: true }); txt('B', ML + 110, y, { bold: true }); y += 6; left.forEach((l, j) => { txt(`${j + 1}) ${l}`, ML + 10, y); doc.setFillColor(0); doc.circle(ML + 75, y - 1.3, 0.9, 'F'); doc.circle(ML + 100, y - 1.3, 0.9, 'F'); txt(`${'abcdefgh'[j]}) ${right[j]}`, ML + 104, y); y += 8; }); }
+    else if (k === 'tf') { it.forEach((s, i) => { const ls = wrap(`${i + 1}) ${s}`, CW - 36); need(ls.length * 5.5 + 1); ls.forEach((l, j) => { txt(l, ML + 2, y); if (j === ls.length - 1) txt('( __________ )', ML + CW - 32, y); y += 5.5; }); }); }
+    else if (k === 'examples') { it.forEach((s, i) => { need(7); txt(`${i + 1}) ${s}`, ML + 2, y); txt('1) ____________   2) ____________', ML + 88, y); y += 7; }); }
+    else if (k === 'missing') { const per = 3; it.forEach((s, i) => { if (i % per === 0) need(9); txt(`${i + 1}) ${s}`, ML + 4 + (i % per) * (CW / per), y + 3, { size: 12 }); if (i % per === per - 1 || i === it.length - 1) y += 9; }); }
+    else if (k === 'twoColBlank') { it.forEach((s, i) => { if (i % 2 === 0) need(8); const x0 = ML + 4 + (i % 2) * (CW / 2); txt(q.pre ? `${i + 1}) ______ ${s}` : `${i + 1}) ${s} – ______________`, x0, y); if (i % 2 === 1 || i === it.length - 1) y += 8; }); }
+    else if (k === 'table2') { const rows = it.length, rh = 8.5, x0 = ML + 10, w1 = 18, w2 = (CW - 20 - w1) / 2; need(rh * (rows + 1) + 2); doc.setDrawColor(0); doc.setLineWidth(0.3); doc.rect(x0, y, w1 + w2 * 2, rh * (rows + 1)); txt('Sr. No.', x0 + 2, y + 5.5, { bold: true, size: 9.5 }); txt('Singular', x0 + w1 + 4, y + 5.5, { bold: true }); txt('Plural', x0 + w1 + w2 + 4, y + 5.5, { bold: true }); for (let j = 0; j <= rows; j++) doc.line(x0, y + rh * j, x0 + w1 + 2 * w2, y + rh * j); doc.line(x0 + w1, y, x0 + w1, y + rh * (rows + 1)); doc.line(x0 + w1 + w2, y, x0 + w1 + w2, y + rh * (rows + 1)); it.forEach((s, j) => { const [a, b] = s.split('|').map(x => x.trim()); txt(String(j + 1), x0 + 6, y + rh * (j + 1) + 5.5); if (a !== '?') txt(a, x0 + w1 + 4, y + rh * (j + 1) + 5.5); if (b !== '?') txt(b, x0 + w1 + w2 + 4, y + rh * (j + 1) + 5.5); }); y += rh * (rows + 1) + 2; }
+    else if (k === 'poem') { need(it.length * 5.5 + 16); it.forEach(l => { txt(l, PW / 2, y, { align: 'center', size: 11 }); y += 5.5; }); y += 3; txt('Write the rhyming words:  1) __________ – __________     2) __________ – __________', ML + 2, y); y += 6; }
+    else if (k === 'dotGroups') { it.forEach((s, i) => { need(16); const [a, b] = s.split('|').map(x => +x); const dots = (n, x0) => { for (let d = 0; d < n; d++) { doc.setFillColor(60); doc.circle(x0 + (d % 5) * 6, y + 2 + Math.floor(d / 5) * 6, 1.9, 'F'); } }; txt(`${i + 1})`, ML + 2, y + 4); dots(a, ML + 14); txt('and', ML + 50, y + 4); dots(b, ML + 62); box(ML + 100, y, 10, 8); y += 15; }); }
+    else { it.forEach((s, i) => { txt(`${i + 1}) ${s}`, ML + 2, y); y += 6; }); }
+  }
+  function drawCols(items, op) {
+    const n = items.length, cw = CW / Math.max(n, 1); const hto = items.some(s => s.match(/\d+/g).some(v => +v >= 100) || evalSimple(s) >= 100);
+    items.forEach((s, i) => { const [a, b] = s.match(/\d+/g); const x0 = ML + i * cw + 4; txt(`${i + 1})`, x0, y + 5); drawHTO(x0 + 6, y, a, b, op, hto); });
+    y += 34;
+  }
+  function drawHTO(x0, y0, a, b, op, hto = true) {
+    const cols = hto ? ['H', 'T', 'O'] : ['T', 'O'], cw = 8, rh = 7;
+    doc.setDrawColor(...OR); doc.setLineWidth(0.4);
+    for (let r2 = 0; r2 < 4; r2++) for (let c2 = 0; c2 < cols.length; c2++) doc.rect(x0 + c2 * cw, y0 + r2 * rh, cw, rh);
+    doc.setDrawColor(0);
+    cols.forEach((h, c2) => txt(h, x0 + c2 * cw + cw / 2, y0 + 5, { align: 'center', size: 9 }));
+    const put = (v, r2) => { const d = String(v).padStart(cols.length, ' ').slice(-cols.length).split(''); d.forEach((ch, c2) => { if (ch.trim()) txt(ch, x0 + c2 * cw + cw / 2, y0 + r2 * rh + 5, { align: 'center' }); }); };
+    put(a, 1); put(b, 2); txt(op === '-' ? '-' : '+', x0 - 5, y0 + 2 * rh + 5);
+  }
+  function drawRuler(x0, y0, u) {
+    doc.setFillColor(214, 234, 248); doc.setDrawColor(70, 110, 160); doc.rect(x0 - 2, y0, 15 * u + 4, 8, 'FD');
+    for (let i = 0; i <= 15; i++) { const xx = x0 + i * u; doc.line(xx, y0, xx, y0 + 3.2); doc.setFontSize(6.5); doc.text(String(i), xx, y0 + 6.6, { align: 'center' }); if (i < 15) doc.line(xx + u / 2, y0, xx + u / 2, y0 + 1.8); }
+    doc.setDrawColor(0);
+  }
+  function drawObject(name, x0, y0, len) {
+    const n = name.toLowerCase(); doc.setLineWidth(0.3);
+    if (/pencil|crayon|chalk/.test(n)) { doc.setFillColor(n.includes('crayon') ? 76 : 245, n.includes('crayon') ? 175 : 196, n.includes('crayon') ? 80 : 60); doc.rect(x0, y0, len - 4, 4, 'FD'); doc.setFillColor(250, 220, 180); doc.triangle(x0 + len - 4, y0, x0 + len, y0 + 2, x0 + len - 4, y0 + 4, 'FD'); }
+    else if (/brush/.test(n)) { doc.setFillColor(160, 100, 60); doc.rect(x0, y0 + 1, len * 0.8, 2, 'FD'); doc.setFillColor(240, 150, 170); doc.rect(x0 + len * 0.8, y0, len * 0.2, 4, 'FD'); }
+    else if (/clip/.test(n)) { doc.setDrawColor(140); doc.roundedRect(x0, y0, len, 4, 2, 2); doc.roundedRect(x0 + 1, y0 + 1, len - 3, 2, 1, 1); doc.setDrawColor(0); }
+    else { doc.setFillColor(255, 180, 120); doc.roundedRect(x0, y0, len, 4, 1.5, 1.5, 'FD'); }
+    doc.setLineDashPattern([0.8, 0.8], 0); doc.setDrawColor(160); doc.line(x0, y0 + 4, x0, y0 + 8); doc.line(x0 + len, y0 + 4, x0 + len, y0 + 8); doc.setLineDashPattern([], 0); doc.setDrawColor(0);
+    txt(name, x0 + len + 4, y0 + 3.5, { size: 8.5 });
+  }
+  function drawContainer(cx, base, size, label) {
+    const s = size === 'big' ? 1 : 0.5, w = 24 * s + 6, h = 26 * s + 4;
+    doc.setLineWidth(0.4); doc.setDrawColor(0);
+    doc.line(cx - w / 2, base - h, cx - w / 2 + 2, base); doc.line(cx + w / 2, base - h, cx + w / 2 - 2, base); doc.line(cx - w / 2 + 2, base, cx + w / 2 - 2, base); doc.ellipse(cx, base - h, w / 2, 1.6);
+    txt(label, cx, base + 3.5, { size: 7.5, align: 'center' });
+  }
+  function drawBalance(x0, y0, a, b, n) {
+    doc.setLineWidth(0.4); doc.setDrawColor(90);
+    doc.line(x0 + 36, y0 + 2, x0 + 36, y0 + 22); doc.line(x0 + 28, y0 + 22, x0 + 44, y0 + 22); doc.line(x0 + 6, y0 + 4, x0 + 66, y0 + 4);
+    doc.setFillColor(160, 120, 60); doc.circle(x0 + 36, y0 + 3, 1.2, 'F');
+    [[x0 + 6, 'L'], [x0 + 66, 'R']].forEach(([px]) => { doc.line(px, y0 + 4, px - 7, y0 + 17); doc.line(px, y0 + 4, px + 7, y0 + 17); doc.line(px - 9, y0 + 17, px + 9, y0 + 17); });
+    doc.setFillColor(220, 60, 60); doc.roundedRect(x0 + 2, y0 + 12.5, 8, 4.5, 1, 1, 'F');
+    doc.setFillColor(240, 140, 170); for (let j = 0; j < n; j++) doc.rect(x0 + 58 + (j % 4) * 4.2 - 2, y0 + 13.5 - Math.floor(j / 4) * 3.5, 3.6, 3.4, 'F');
+    doc.setDrawColor(0);
+  }
+  function drawAbacus(x0, y0, s) {
+    const m = s.match(/(\d+)\s*([+\-])\s*(\d+)/); const a = +m[1], op = m[2], b = +m[3];
+    doc.setLineWidth(0.5); doc.setDrawColor(120, 90, 50);
+    doc.line(x0 + 10, y0, x0 + 10, y0 + 26); doc.line(x0 + 30, y0, x0 + 30, y0 + 26);
+    doc.setFillColor(230, 200, 150); doc.rect(x0, y0 + 26, 42, 6, 'F'); txt('Tens', x0 + 10, y0 + 30.5, { size: 7, align: 'center' }); txt('Ones', x0 + 30, y0 + 30.5, { size: 7, align: 'center' });
+    const total = op === '+' ? a + b : a;
+    for (let j = 0; j < total; j++) { const yy = y0 + 24 - j * 2.6; const second = op === '+' && j >= a; doc.setFillColor(second ? 240 : 70, second ? 150 : 110, second ? 40 : 200); doc.circle(x0 + 30, yy, 1.25, 'F'); if (op === '-' && j >= a - b) { doc.setDrawColor(220, 40, 40); doc.line(x0 + 27, yy + 1.2, x0 + 33, yy - 1.2); doc.setDrawColor(120, 90, 50); } }
+    doc.setDrawColor(0); txt(`[    ] ${op === '+' ? '+' : '-'} [    ] = [    ]`, x0 - 2, y0 + 38, { size: 9.5 });
+  }
+  function drawNumberLine(x0, y0, from, to, u) {
+    doc.setLineWidth(0.4); doc.line(x0 - 4, y0, x0 + (to - from) * u + 4, y0);
+    for (let i = from; i <= to; i++) { const xx = x0 + (i - from) * u; doc.line(xx, y0 - 2, xx, y0 + 2); txt(String(i), xx, y0 + 6, { size: 9, align: 'center' }); }
+  }
+  function drawShape(c2, cx, cy, r) {
+    doc.setLineWidth(0.45); doc.setDrawColor(0);
+    if (c2 === 'C') doc.circle(cx, cy, r); else if (c2 === 'S') doc.rect(cx - r, cy - r, 2 * r, 2 * r); else if (c2 === 'T') doc.triangle(cx, cy - r, cx + r, cy + r, cx - r, cy + r); else if (c2 === 'D') { doc.lines([[r, r], [-r, r], [-r, -r], [r, -r]], cx, cy - r, [1, 1], 'S', true); }
+    else { const pts = []; for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * 0.45 : r, t = -Math.PI / 2 + k * Math.PI / 5; pts.push([cx + Math.cos(t) * rr, cy + Math.sin(t) * rr]); } const rel = pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]); doc.lines(rel, pts[0][0], pts[0][1], [1, 1], 'S', true); }
+  }
+}
+function loadScript2(src) { return new Promise((res, rej) => { if (window.jspdf) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+
+/* ---------- flow ---------- */
+function readCfg() {
+  QP.cfg = {
+    school: $('#qp_school').value.trim(), exam: $('#qp_exam').value.trim(), cls: $('#qp_class').value.trim(), time: $('#qp_time').value.trim(),
+    marks: $('#qp_marks').value.trim(), date: $('#qp_date').value.trim() || '___/___/20__', subjectName: $('#qp_subj').selectedOptions[0].text.replace(/^Auto.*\((.*)\)$/, '$1'),
+    max: +$('#qp_max').value || 100
+  };
+  QP.cfg.subjectName = SUBJ_NAME[QP.subject] || QP.cfg.subjectName;
+}
+async function qpRun(files) {
+  const st = $('#qp_status'); $('#qp_prog').hidden = false;
+  try {
+    QP.text = ''; QP.lesson = null;
+    if (files && files.length) {
+      files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      st.textContent = 'Loading the text reader…';
+      await loadScript(LIB.tess);
+      const worker = await Tesseract.createWorker('eng', 1, Object.assign({ logger: m => { if (m.status === 'recognizing text') $('#qp_bar').style.width = Math.round(100 * (QP._i + m.progress) / files.length) + '%'; } }, LIB.tessOpts));
+      const pages = [];
+      for (QP._i = 0; QP._i < files.length; QP._i++) {
+        st.textContent = `Reading page ${QP._i + 1} of ${files.length}…`;
+        const url = URL.createObjectURL(files[QP._i]); const im = await loadImg(url);
+        const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)); const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        const { canvas, scale } = prep(cv, Math.min(2200, Math.max(1400, cv.width * 1.6)));
+        const r = await worker.recognize(canvas, {}, { blocks: true, text: true });
+        QP.text += '\n' + r.data.text;
+        const lines = []; for (const b of r.data.blocks || []) for (const pa of b.paragraphs) for (const l of pa.lines) lines.push({ words: l.words.map(w => ({ t: w.text, c: Math.round(w.confidence), b: { x0: w.bbox.x0 / scale, y0: w.bbox.y0 / scale, x1: w.bbox.x1 / scale, y1: w.bbox.y1 / scale } })) });
+        pages.push({ lines, w: cv.width, h: cv.height, name: files[QP._i].name });
+      }
+      await worker.terminate();
+      try { QP.lesson = LessonEngine.analyze(pages, {}); } catch (e) { QP.lesson = null; }
+    }
+    // subject + header
+    const sel = $('#qp_subj').value;
+    QP.subject = sel === 'auto' ? (QP.text ? detectSubject(QP.text) : 'maths') : sel;
+    if (sel === 'auto') $('#qp_subj').options[0].text = `Auto-detect (${SUBJ_NAME[QP.subject]})`;
+    const h = detectHeader(QP.text);
+    if (h.school && !$('#qp_school').dataset.edited) $('#qp_school').value = h.school.toUpperCase();
+    if (QP.text && !$('#qp_max').dataset.edited) $('#qp_max').value = detectMax(QP.text);
+    readCfg(); buildPaper(); renderEditor();
+    $('#qp_edit').hidden = false;
+    const f = [...(QP.found || [])].map(id => T[id].name);
+    st.textContent = files && files.length ? `Done. Subject: ${SUBJ_NAME[QP.subject]}. Question types found in your photos: ${f.length ? f.join(', ') : 'none clearly readable'} – the rest follow your sample paper.` : `Paper ready (${SUBJ_NAME[QP.subject]}).`;
+    $('#qp_bar').style.width = '100%';
+  } catch (e) { console.error(e); st.innerHTML = '<span class="err">Something went wrong: ' + esc(e.message || e) + '</span>'; }
+}
+async function qpDownload(preview) {
+  readCfg();
+  const doc = await makePDF($('#qp_key').checked);
+  const name = `${QP.cfg.subjectName} Question Paper ${QP.cfg.exam}`.replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+  const blob = doc.output('blob');
+  const url = URL.createObjectURL(blob);
+  if (preview) { $('#qp_frame').src = url; $('#qp_frame').hidden = false; $('#qp_open').href = url; $('#qp_open').hidden = false; return; }
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 4000);
+  QP.lastFile = new File([blob], name, { type: 'application/pdf' });
+  if (navigator.canShare && navigator.canShare({ files: [QP.lastFile] })) $('#qp_share').hidden = false;
+}
+window.addEventListener('DOMContentLoaded', () => {});
+document.addEventListener('click', () => {}, { once: true });
+setTimeout(() => {
+  if (!$('#qp_upload')) return;
+  $('#qp_upload').onclick = () => $('#qp_file').click();
+  $('#qp_file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) qpRun(f); };
+  $('#qp_blank').onclick = () => qpRun([]);
+  ['#qp_school', '#qp_max'].forEach(id => $(id).addEventListener('input', e => e.target.dataset.edited = '1'));
+  $('#qp_subj').onchange = () => { if (QP.qs.length || QP.text) { const v = $('#qp_subj').value; QP.subject = v === 'auto' ? detectSubject(QP.text || '') : v; readCfg(); buildPaper(); renderEditor(); } };
+  $('#qp_marks').onchange = updTotal;
+  $('#qp_max').onchange = () => { readCfg(); QP.qs.forEach(q => regen(q, true)); renderEditor(); };
+  $('#qp_add').onchange = e => { const id = e.target.value; e.target.value = ''; if (!id || !T[id]) return; readCfg(); QP.qs.push(newQ(id)); renderEditor(); };
+  $('#qp_auto').onclick = () => { readCfg(); buildPaper(); renderEditor(); };
+  $('#qp_all').onclick = () => { readCfg(); QP.qs.forEach(q => regen(q)); renderEditor(); };
+  $('#qp_prev').onclick = () => qpDownload(true);
+  $('#qp_dl').onclick = () => qpDownload(false);
+  $('#qp_share').onclick = async () => { if (QP.lastFile) try { await navigator.share({ files: [QP.lastFile], title: QP.lastFile.name }); } catch (e) {} };
+}, 0);
+})();
+
 </script>
 </body>
 </html>
