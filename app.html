@@ -128,6 +128,8 @@
           <select id="o_ai"><option value="on" selected>On – make cartoons from the lesson (slower)</option><option value="off">Off</option></select></div>
         <div><label>Picture style</label>
           <select id="o_style"><option value="mix" selected>Mixed: real photos of things + fun pictures for ideas</option><option value="cartoon">Mostly cartoons / illustrations</option><option value="photo">Real photos only</option></select></div>
+        <div class="opt"><label>Cartoon friend on the first and last slide</label>
+          <select id="o_char"><option value="Chhota Bheem" selected>Chhota Bheem</option><option value="Doraemon">Doraemon</option><option value="Motu Patlu">Motu Patlu</option><option value="Mickey Mouse">Mickey Mouse</option><option value="Tom and Jerry">Tom and Jerry</option><option value="Peppa Pig">Peppa Pig</option><option value="Shin-chan">Shin-chan</option><option value="Pikachu">Pikachu</option><option value="Bugs Bunny">Bugs Bunny</option><option value="">No cartoon friend</option></select></div>
         <div><label>OCR accuracy</label>
           <select id="o_acc"><option value="best">Best (two reading passes, slower)</option><option value="fast">Fast (one pass)</option></select></div>
         <div><label>Sentences per slide</label>
@@ -1183,6 +1185,7 @@ function attachSlots() {
       const pg = pageImgFor(s.crop.page);
       s.slots = [{ q: '', fixed: true, cands: [], i: 0, img: cropToData(pg, { x0: s.crop.x0, x1: Math.min(pg.w, s.crop.x1), y0: s.crop.y0, y1: Math.min(pg.h, s.crop.y1) }, 1800) }];
     } else s.slots = [];
+    if ((s.type === 'title' || s.type === 'end') && charName()) s.slots.push(Object.assign(newSlot(charName(), null), { char: true }));
     (s.slots || []).forEach(sl => { if (!sl.exact) sl.ctx = (s.sentences || []).join(' ') + ' ' + (s.context || '') + ' ' + (s.heading || s.title || ''); });
   }
 }
@@ -1398,8 +1401,25 @@ async function drawToon(c) {
   else { put(ims[0], W2 * .36, H2 / 2 + 10, 340); put(ims[1], W2 * .76, H2 * .33, 190); put(ims[2], W2 * .76, H2 * .7, 190); }
   return { data: cv.toDataURL('image/jpeg', 0.9), w: W2, h: H2, src: 'toon' };
 }
+function charName() { const e = $('#o_char'); return e ? e.value : ''; }
+const CHAR_KEY = n => 'formariyam_char_' + n.toLowerCase().replace(/[^a-z]+/g, '_');
+function charSaved(n) { try { return JSON.parse(localStorage.getItem(CHAR_KEY(n)) || '[]'); } catch (e) { return []; } }
+async function charSave(n, data) {
+  try {
+    const im = await loadImg(data), k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const list = [c.toDataURL('image/jpeg', 0.85), ...charSaved(n)].slice(0, 4);
+    localStorage.setItem(CHAR_KEY(n), JSON.stringify(list));
+  } catch (e) {}
+}
 async function buildCands(slot) {
   const o = opt();
+  if (slot.char) {   // her saved pictures of this cartoon friend first, then free picture sites
+    const saved = charSaved(slot.q).map(d => ({ saved: d }));
+    const safe = async f => { try { return await f(); } catch (e) { return []; } };
+    const web = mixLists([await safe(() => srcOpenverse(slot.q + ' cartoon', null, slot.q, false)), await safe(() => srcCommons(slot.q, false)), await safe(() => srcWikipedia(slot.q))]).map(u => ({ url: u }));
+    return [...saved, ...web];
+  }
   if (slot.bookList) { const web2 = o.src !== 'pages' && slot.q ? (await webCands(slot.q, false, false, '')).map(u => ({ url: u })) : []; return [...slot.bookList.map(b => ({ bookPic: b })), ...web2]; }
   const book = slot.seg && S.an ? { book: true } : slot.bookPic ? { bookPic: slot.bookPic } : null;
   let web = [];
@@ -1439,7 +1459,7 @@ async function advance(slot, step = 1) {
     if (c.used && t < n - 1 && slot.cands.some(x => !x.failed && !x.used)) continue;   // new pictures first
     if (c.url && USED.has(c.url) && t < n - 1 && step === 1 && !slot.img) continue;
     try {
-      const im = c.toon ? await drawToon(c) : c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
+      const im = c.saved ? await (async () => { const i2 = await loadImg(c.saved); return { data: c.saved, w: i2.naturalWidth, h: i2.naturalHeight, src: 'char' }; })() : c.toon ? await drawToon(c) : c.book ? captionCrop(slot.seg) : c.bookPic ? cropToData(pageImgFor(c.bookPic.page != null ? c.bookPic.page : 0), c.bookPic) : await fetchAsData(c.url);
       if (slot.img && slot.img.src) USED.delete(slot.img.src);
       setSlotImg(slot, im); c.used = true; if (c.url) USED.add(c.url);
       break;
@@ -1809,13 +1829,16 @@ function layoutKids(s, k, si) {
     txt(0.95, 0.45, 11.4, 1.6, [{ t: s.title, fs, color: TP.title, bold: true, align: 'center', font: F }], { bind: 'title', valign: 'middle' });
     const sub = s.subtitle || "Let's learn together!";
     txt(1.6, 2.0, 10.1, 0.9, [{ t: sub, fs: fitFS([sub], 10.1, 0.9, 24, 14, false, false), color: TP.dark ? 'FFFFFF' : TP.pill, align: 'center', font: F }], { bind: 'subtitle', valign: 'middle' });
-    img(1.4, 3.0, 5.0, 3.65, s.slots[0]); img(6.95, 3.0, 5.0, 3.65, s.slots[1]);
+    const fr = s.slots.find(x => x.char);
+    if (fr) { img(0.6, 3.0, 4.4, 3.65, s.slots[0]); img(5.2, 3.0, 4.4, 3.65, s.slots[1]); img(9.85, 2.75, 3.0, 4.0, fr); }
+    else { img(1.4, 3.0, 5.0, 3.65, s.slots[0]); img(6.95, 3.0, 5.0, 3.65, s.slots[1]); }
   } else if (s.type === 'text' || s.type === 'recap' || s.type === 'end') {
     const body = s.type === 'recap' ? (s.sentences || []).map((x, i) => (i + 1) + '. ' + x) : (s.sentences || []);
     const nWords = body.join(' ').split(/\s+/).length;
     let v = s.type === 'recap' ? 3 : s.type === 'end' ? 4 : k % 3;
     if (v === 2 && nWords > 22) v = k % 2;
-    let mainSlot = s.slots && s.slots[0], insetSlot = s.slots && s.slots[1];
+    const friend = (s.slots || []).find(x => x.char);
+    let mainSlot = s.slots && s.slots[0], insetSlot = s.slots && s.slots[1] && !s.slots[1].char ? s.slots[1] : null;
     if (s.type === 'text' && mainSlot && !mainSlot.img && insetSlot && insetSlot.img) { mainSlot = insetSlot; insetSlot = null; }  // no cartoon yet → the book's picture goes big
     const sl0 = mainSlot;
     if (s.type === 'text' && sl0 && sl0.cands && !sl0.img && !sl0.loading && !sl0.aiLoading) v = 3; // no picture found → text fills the slide
@@ -1824,7 +1847,7 @@ function layoutKids(s, k, si) {
     else if (v === 1) { ib = [0.5, 0.55, 5.7, 6.0]; hx = 6.6; hw = 6.2; tb = [6.6, 1.4, 6.2, 5.1]; }
     else if (v === 2) { hx = 0.95; hw = 11.4; hc = true; ib = [2.4, 1.3, 8.5, 3.55]; tb = [1.0, 5.0, 11.3, 1.6]; }
     else if (v === 3) { hx = 0.95; hw = 11.4; hc = true; tb = [1.0, 1.4, 11.3, 5.1]; }
-    else { hx = 0.95; hw = 11.4; hc = true; ib = [3.9, 2.55, 5.5, 4.0]; tb = [1.0, 1.4, 11.3, 1.0]; }
+    else { hx = 0.95; hw = 11.4; hc = true; ib = friend ? [1.9, 2.55, 5.5, 4.0] : [3.9, 2.55, 5.5, 4.0]; tb = [1.0, 1.4, 11.3, 1.0]; }
     if (s.type === 'end') {
       txt(0.95, 0.3, 11.4, 1.2, [{ t: s.heading, fs: 54, color: TP.title, bold: true, align: 'center', font: F }], { bind: 'heading', valign: 'middle' });
     } else if (s.heading) pill(s.heading, hx, 0.4, hw, hc);
@@ -1834,6 +1857,7 @@ function layoutKids(s, k, si) {
       txt(tb[0] + 0.35, tb[1] + 0.25, tb[2] - 0.7, tb[3] - 0.5, body.map(t => ({ t, fs, color: DARK, font: F, align: v >= 2 ? 'center' : 'left' })), { bind: 'sentences', valign: 'middle' });
     }
     if (ib && mainSlot) img(ib[0], ib[1], ib[2], ib[3], mainSlot);
+    if (friend && s.type === 'end') img(8.0, 2.35, 3.6, 4.4, friend);
     if (ib && insetSlot && insetSlot.img && !insetSlot.hidden && mainSlot && mainSlot.img) {   // the book's own picture as a small photo in the corner
       const iw = ib[2] * 0.4, ih = ib[3] * 0.4, ix = v === 1 ? ib[0] - 0.15 : ib[0] + ib[2] - iw + 0.15, iy = ib[1] + ib[3] - ih + 0.25;
       img(ix, iy, iw, ih, insetSlot);
@@ -1983,6 +2007,12 @@ function renderAll() {
         d.addEventListener('blur', () => saveEdit(s, e.bind, d.innerText));
       } else {
         const slot = e.slot;
+        if (slot && slot.char && !slot.img && !slot.loading) {
+          const ph = document.createElement('div');
+          Object.assign(ph.style, { position: 'absolute', inset: '0', border: '0.35cqw dashed #e8590c', borderRadius: '1cqw', background: 'rgba(255,255,255,.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', font: '700 2.3cqw "Comic Sans MS", sans-serif', color: '#e8590c', padding: '0.6cqw', cursor: 'pointer' });
+          ph.textContent = '➕ Add ' + slot.q + ': tap G or ⤒ (saved for next time)';
+          d.appendChild(ph);
+        }
         if (slot && slot.img) {
           const fr = fitRect([0, 0, e.w, e.h], slot.img);
           const im = document.createElement('img'); im.src = slot.img.data;
@@ -1991,7 +2021,7 @@ function renderAll() {
           if (e.frame === 'black') { im.style.border = '0.4cqw solid #000'; im.style.boxSizing = 'border-box'; }
           d.appendChild(im);
         } else {
-          d.innerHTML = `<div class="ph">${slot && slot.loading ? 'finding picture…' : 'no picture yet<br>click to try'}</div>`;
+          if (!(slot && slot.char)) d.innerHTML = `<div class="ph">${slot && slot.loading ? 'finding picture…' : 'no picture yet<br>click to try'}</div>`;
         }
         if (slot && !slot.fixed) {
           d.title = slot.q ? 'Picture search: ' + slot.q : '';
@@ -2020,11 +2050,11 @@ function renderAll() {
           if (slot.aiLoading) { const sp = document.createElement('div'); sp.className = 'aiload'; sp.textContent = '✨ drawing…'; d.appendChild(sp); }
           const tools = document.createElement('div'); tools.className = 'imgtools';
           const up = document.createElement('span'); up.innerHTML = '⤒<span class="lbl"> my picture</span>'; up.title = 'Use my own picture';
-          up.onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }); const im = await loadImg(data); setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'user' }, true); renderAll(); }; f.click(); };
+          up.onclick = () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { const file = f.files[0]; if (!file) return; const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }); const im = await loadImg(data); if (slot.char) charSave(slot.q, data); setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'user' }, true); renderAll(); }; f.click(); };
           const sq = document.createElement('span'); sq.innerHTML = '🔍<span class="lbl"> search</span>'; sq.title = 'Search another picture';
           sq.onclick = async () => { const q = prompt('Search picture for:', slot.q || ''); if (!q) return; slot.q = q; slot.cands = null; slot.i = -1; slot.img = null; renderAll(); await advance(slot); renderAll(); };
           const gg = document.createElement('span'); gg.innerHTML = 'G<span class="lbl"> Google</span>'; gg.title = 'Find on Google Images';
-          gg.onclick = () => { S.pasteSlot = slot; window.open('https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(slot.q + (opt().style === 'cartoon' || slot.fun ? ' for kids' : '')), '_blank'); flash(IS_PHONE ? 'In Google: long-press the picture → Download image. Then come back and tap “⤒ my picture”.' : 'Copy an image in Google, then come back here and press Ctrl+V.'); };
+          gg.onclick = () => { S.pasteSlot = slot; window.open('https://www.google.com/search?tbm=isch&safe=active&q=' + encodeURIComponent(slot.char ? slot.q + ' cartoon png' : slot.q + (opt().style === 'cartoon' || slot.fun ? ' for kids' : '')), '_blank'); flash(IS_PHONE ? 'In Google: long-press the picture → Download image. Then come back and tap “⤒ my picture”.' : 'Copy an image in Google, then come back here and press Ctrl+V.'); };
           const bk = document.createElement('span'); bk.textContent = '◀'; bk.title = 'Previous picture';
           bk.onclick = () => { if (slotStep(slot, -1)) renderAll(); };
           const fw = document.createElement('span'); fw.textContent = '▶'; fw.title = 'Next picture (makes a new one at the end)';
@@ -2056,7 +2086,7 @@ document.addEventListener('paste', async e => {
   e.preventDefault();
   if (!/^data:image\/(jpeg|png)/.test(data)) { const im0 = await loadImg(data); const c = document.createElement('canvas'); c.width = im0.naturalWidth; c.height = im0.naturalHeight; c.getContext('2d').drawImage(im0, 0, 0); data = c.toDataURL('image/png'); }
   const im = await loadImg(data);
-  setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'paste' }, true); S.pasteSlot = null;
+  setSlotImg(slot, { data, w: im.naturalWidth, h: im.naturalHeight, src: 'paste' }, true); if (slot.char) charSave(slot.q, data); S.pasteSlot = null;
   flash('Picture added from Google.'); renderAll();
 });
 function saveEdit(s, bind, text) {
