@@ -236,8 +236,9 @@ const shops=(q,max)=>{const e=encodeURIComponent(q);return[["Google Shopping",`h
 const imgUrl=i=>{const u=i.startsWith('http')?i:'https://cdn.shopify.com/s/files/'+i;return u+(u.includes('?')?'&':'?')+'width=400'};
 
 // ---------- matching ----------
+const JUNK=/\b(night ?suit|nightwear|night ?dress|nighty|sleep|lounge|loungewear|innerwear|lingerie|bra|briefs?|boxers?|socks?|dress material|unstitched|kids?|girls?|boys?|baby|mask|gift card)\b/;
 function findProducts(g,colours,max,mods,avoid,used){
- const gre=gRe(g),ok=p=>(p.g===gender||p.g==='unisex')&&p.p<=max&&!used.has(p.u)&&gre.test(p._t)&&!avoid.some(a=>a.test(p._x));
+ const gre=gRe(g),ok=p=>(p.g===gender||p.g==='unisex')&&p.p<=max&&!used.has(p.u)&&gre.test(p._t)&&!JUNK.test(p._t)&&!avoid.some(a=>a.test(p._x));
  const res=[];
  for(const p of DATA){if(!ok(p))continue;let sc=0,hit=null;
   for(const c of colours){const re=cRe(c);if(re.test(p._t)){sc+=6;hit=c;break}if(re.test(p._x)){sc+=4;hit=c;break}}
