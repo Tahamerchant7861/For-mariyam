@@ -232,7 +232,7 @@ function fit(hc,wk){const bmi=wk/((hc/100)**2);const short=gender==='men'?hc<165
 
 // ---------- shop links ----------
 const slug=q=>q.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const shops=(q,max)=>{const e=encodeURIComponent(q);return[["Google Shopping",`https://www.google.co.in/search?tbm=shop&hl=en&gl=in&q=${e}&tbs=mr:1,price:1,ppr_max:${max}`],["Myntra",`https://www.myntra.com/${slug(q)}?rawQuery=${e}`],["Ajio",`https://www.ajio.com/search/?text=${e}`],["Amazon.in",`https://www.amazon.in/s?k=${e}&rh=p_36%3A-${max*100}`],["Flipkart",`https://www.flipkart.com/search?q=${e}&p%5B%5D=facets.price_range.to%3D${max}`],["Nykaa Fashion",`https://www.nykaafashion.com/catalogsearch/result/?q=${e}`],["Meesho",`https://www.meesho.com/search?q=${e}`],["Savana",`https://www.google.com/search?q=site%3Asavana.com+${e}`]]};
+const shops=(q,max)=>{const e=encodeURIComponent(q);return[["Google Shopping",`https://www.google.com/search?udm=28&hl=en&gl=in&q=${e}&tbs=mr:1,price:1,ppr_max:${max}`],["Myntra",`https://www.myntra.com/${slug(q)}?rawQuery=${e}`],["Ajio",`https://www.ajio.com/search/?text=${e}`],["Amazon.in",`https://www.amazon.in/s?k=${e}&rh=p_36%3A-${max*100}`],["Flipkart",`https://www.flipkart.com/search?q=${e}&p%5B%5D=facets.price_range.to%3D${max}`],["Nykaa Fashion",`https://www.nykaafashion.com/catalogsearch/result/?q=${e}`],["Meesho",`https://www.meesho.com/search?q=${e}`],["Savana",`https://www.google.com/search?q=site%3Asavana.com+${e}`]]};
 const imgUrl=i=>{const u=i.startsWith('http')?i:'https://cdn.shopify.com/s/files/'+i;return u+(u.includes('?')?'&':'?')+'width=400'};
 
 // ---------- matching ----------
