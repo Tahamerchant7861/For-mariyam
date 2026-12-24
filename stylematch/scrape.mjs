@@ -75,6 +75,14 @@ for (const s of STORES) {
       await sleep(1000);
     }
   } catch (e) { console.log(s.n, 'failed:', e.message); }
+  // Some stores publish their feed in US dollars, not rupees: skip those.
+  const mine = items.filter(x => x.s === s.n).map(x => x.p).sort((a, b) => a - b);
+  const median = mine.length ? mine[Math.floor(mine.length / 2)] : 0;
+  if (mine.length && median < 300) {
+    console.log(s.n, 'skipped: prices look like a foreign currency (median', median, ')');
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].s === s.n) items.splice(i, 1);
+    n = 0;
+  }
   stores[s.n] = n;
   console.log(s.n, n);
 }
