@@ -209,7 +209,7 @@ $('remChips').addEventListener('click',e=>{const b=e.target.closest('button');if
 
 // ---------- photo & skin ----------
 const cv=$('cv'),ctx=cv.getContext('2d',{willReadFrequently:true});
-function classify(rgb){const [L,a,b]=lab(rgb);const ita=Math.atan((L-50)/b)*180/Math.PI;const depth=ita>55?"Very fair":ita>41?"Fair":ita>28?"Wheatish":ita>10?"Medium brown":ita>-30?"Brown":"Deep";const h=Math.atan2(b,a)*180/Math.PI;return{depth,under:h>60?"warm":h<50?"cool":"neutral"}}
+function classify(rgb){const [L,a,b]=lab(rgb);const ita=Math.atan((L-50)/b)*180/Math.PI;const depth=ita>55?"Very fair":ita>41?"Fair":ita>28?"Wheatish":ita>10?"Medium brown":ita>-30?"Brown":"Deep";const h=Math.atan2(b,a)*180/Math.PI;return{depth,under:h>56?"warm":h<44?"cool":"neutral"}}
 const toHex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 function setTone(rgb){tone={hex:toHex(rgb),...classify(rgb)};paintTone()}
 function paintTone(){const d=$('depth').value||tone?.depth,u=$('under').value||tone?.under;if(tone)$('sw').style.background=tone.hex;$('toneTxt').textContent=d?'Skin tone: '+d:'Skin tone: not read yet';$('underTxt').textContent=u?u[0].toUpperCase()+u.slice(1)+' undertone':'Add a photo, or pick below'}
@@ -242,7 +242,7 @@ function findProducts(g,colours,max,mods,avoid,used){
  const gre=gRe(g),ok=p=>(p.g===gender||p.g==='unisex')&&p.p<=max&&!used.has(p.u)&&gre.test(p._t)&&!JUNK.test(p._t)&&(PLUS||!/plus size|plus-size|\bcurve\b/.test(p._t))&&!avoid.some(a=>a.test(p._x));
  const res=[];
  for(const p of DATA){if(!ok(p))continue;let sc=0,hit=null;
-  for(const c of colours){const re=cRe(c);if(re.test(p._t)){sc+=6;hit=c;break}if(re.test(p._x)){sc+=4;hit=c;break}}
+  for(let ci=0;ci<colours.length;ci++){const c=colours[ci],re=cRe(c),w=1-ci*0.06;if(re.test(p._t)){sc+=6*w;hit=c;break}if(re.test(p._x)){sc+=4*w;hit=c;break}}
   for(const m of mods)if(m.test(p._x))sc+=3;
   if(p.m)sc+=Math.min(2,(p.m-p.p)/p.m*4);
   res.push({p,sc,hit})}
@@ -270,16 +270,17 @@ function recommend(silent){
  if(want){const good=P.best.some(b=>dist(hex2rgb(hexOf(b)),hex2rgb(hexOf(want)))<25),bad=P.avoid.includes(want);colorNote=good?`${want} suits your skin tone well.`:bad?`${want} isn't the most flattering near the face; wear it as bottoms or pair it with one of your best colours.`:`${want} works for you.`}
  last=true;
  const used=new Set();
- const picks=list.map(g=>({g,found:DATA.length?findProducts(g,colours,max,mods,avoid,used):[]}));
+ const rot=i=>want?colours:[...colours.slice(i%colours.length),...colours.slice(0,i%colours.length)];
+ const picks=list.map((g,i)=>({g,cols:rot(i),found:DATA.length?findProducts(g,rot(i),max,mods,avoid,used):[]}));
  const total=picks.reduce((a,b)=>a+b.found.length,0);
  $('results').hidden=false;
  $('resTitle').textContent=DATA.length?`${total} real products for ${depth.toLowerCase()} skin, ${under} undertone`:`Picks for ${depth.toLowerCase()} skin, ${under} undertone`;
  $('resSub').textContent=`Under ${inr(max)} each, ${F.fitWord}${occ?', for '+occ.toLowerCase():''}${rem.length?'. Your remarks: '+rem.join(', '):''}. Products in your best colours come first.`;
  const dot=n=>`<span class="dot"><i style="background:${hexOf(n)}"></i>${n}</span>`;
  $('sum').innerHTML=`<div class="box"><h3>Your best colours</h3><div class="dots">${P.best.map(dot).join('')}</div></div><div class="box"><h3>Go easy on</h3><div class="dots">${P.avoid.map(dot).join('')}</div>${colorNote?`<p style="margin:10px 0 0;font-size:15px">${esc(colorNote)}</p>`:''}</div><div class="box"><h3>Fit for ${hc} cm, ${F.build} build</h3>${F.tips.map(t=>`<p style="margin:0 0 6px;font-size:15px">${t}</p>`).join('')}</div>`;
- $('picks').innerHTML=picks.map(({g,found})=>{const lead=found.find(f=>f.hit)?.hit||colours[0];const q=`${gender} ${lead.toLowerCase()} ${g} ${modsTxt.join(' ')}`.trim();
+ $('picks').innerHTML=picks.map(({g,cols,found})=>{const lead=cols.find(c=>found.some(f=>f.hit===c))||cols[0];const q=`${gender} ${lead.toLowerCase()} ${g} ${modsTxt.join(' ')}`.trim();
   const row=found.length?`<div class="prow">${found.map(({p,hit})=>`<a class="prod" href="${esc(p.u)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(imgUrl(p.i))}" alt="${esc(p.t)}"><span class="st">${esc(p.s)}</span><span class="nm">${esc(p.t)}</span><span class="pr">${inr(p.p)}${p.m?`<s>${inr(p.m)}</s>`:''}</span>${hit?`<span class="tg">● ${esc(hit)}, suits you</span>`:''}</a>`).join('')}</div>`:`<p class="empty">${DATA.length?'No matching product under your budget in the stores we read right now. Try the shops below.':'Products are loading. Meanwhile, try the shops below.'}</p>`;
-  return`<section class="pick"><div class="phead"><span class="chip" style="background:${hexOf(lead)}"></span><div><h3>${esc(g)}</h3><p>${found.length?`${found.length} picks · best in ${esc(colours.slice(0,3).join(', ').toLowerCase())}`:'Search these shops'}</p></div></div>${row}<details><summary>More on Myntra, Amazon, Flipkart, Savana and others</summary><div class="stores">${shops(q,max).map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></details></section>`}).join('');
+  return`<section class="pick"><div class="phead"><span class="chip" style="background:${hexOf(lead)}"></span><div><h3>${esc(g)}</h3><p>${found.length?`${found.length} picks · best in ${esc(cols.slice(0,3).join(', ').toLowerCase())}`:'Search these shops'}</p></div></div>${row}<details><summary>More on Myntra, Amazon, Flipkart, Savana and others</summary><div class="stores">${shops(q,max).map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join('')}</div></details></section>`}).join('');
  if(!silent)$('results').scrollIntoView({behavior:'smooth'});
 }
 $('form').addEventListener('submit',e=>{e.preventDefault();recommend()});
