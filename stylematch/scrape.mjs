@@ -22,6 +22,18 @@ const STORES = [
   { d: 'www.jisora.com', n: 'Jisora', g: 'women' },
   { d: 'www.kalkifashion.com', n: 'Kalki', g: 'women' },
   { d: 'www.thesouledstore.com', n: 'The Souled Store', g: 'unisex' },
+  { d: 'thebearhouse.com', n: 'The Bear House', g: 'men' },
+  { d: 'www.mulmul.com', n: 'Mulmul', g: 'women' },
+  { d: 'www.nicobar.com', n: 'Nicobar', g: 'unisex' },
+  { d: 'www.campussutra.com', n: 'Campus Sutra', g: 'unisex' },
+  { d: 'www.virgio.com', n: 'Virgio', g: 'women' },
+  { d: 'www.urbanmonkey.com', n: 'Urban Monkey', g: 'unisex' },
+  { d: 'offduty.in', n: 'Offduty', g: 'unisex' },
+  { d: 'www.saltattire.com', n: 'Salt Attire', g: 'women' },
+  { d: 'www.theloom.in', n: 'The Loom', g: 'women' },
+  { d: 'www.aachho.com', n: 'Aachho', g: 'women' },
+  { d: 'www.indya.com', n: 'Indya', g: 'women' },
+  { d: 'www.theindianethnicco.com', n: 'Indian Ethnic Co', g: 'women' },
 ];
 const MAX_PAGES = 8; // up to 2,000 products per store
 const UA = 'Mozilla/5.0 (compatible; StyleMatchBot/1.0; personal outfit finder; +https://tahamerchant7861.github.io/for-mariyam/stylematch/)';

@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'stylematch/scrape.mjs'
+      - 'stylematch/embed.mjs'
+      - 'stylematch/package.json'
       - '.github/workflows/stylematch-scrape.yml'
 
 permissions:
@@ -20,19 +22,43 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node stylematch/scrape.mjs
-      - name: Save new data
+
+      - name: Get last published data (keeps image fingerprints cached)
         run: |
+          if git fetch --depth 1 origin stylematch-data; then
+            for f in products.json emb.json emb.bin; do
+              git show origin/stylematch-data:$f > stylematch/data/$f 2>/dev/null || rm -f stylematch/data/$f
+            done
+          fi
+          ls -la stylematch/data
+
+      - name: Collect products
+        run: node stylematch/scrape.mjs
+
+      - name: Image fingerprints for photo search
+        continue-on-error: true
+        working-directory: stylematch
+        env:
+          MINUTES: '80'
+        run: |
+          npm install --no-audit --no-fund
+          node embed.mjs
+
+      - name: Publish data to the stylematch-data branch (no history kept)
+        run: |
+          mkdir /tmp/pub
+          cp stylematch/data/products.json /tmp/pub/
+          cp stylematch/data/emb.json stylematch/data/emb.bin /tmp/pub/ 2>/dev/null || true
+          cd /tmp/pub
+          git init -q -b stylematch-data
           git config user.name "stylematch-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stylematch/data/products.json || true
-          if git diff --cached --quiet; then echo "No change"; exit 0; fi
-          git commit -m "StyleMatch: refresh products"
-          git pull --rebase origin main
-          git push
+          git add -A
+          git commit -qm "StyleMatch data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" stylematch-data
