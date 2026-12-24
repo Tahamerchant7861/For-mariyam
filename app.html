@@ -99,7 +99,7 @@
   <h1>For Mariyam <span style="font-weight:400;font-size:.7em;opacity:.9">· made for qalbi ❤️</span></h1>
   <p>Lesson photos → school PPT. Upload the textbook pages; it reads the text, keeps what helps students understand, finds pictures and builds the slides in your school's format.</p>
 </header>
-<nav class="tabs"><button id="tab_ppt" class="tab on">📊 Lesson → PPT</button><button id="tab_qp" class="tab">📝 Question Paper</button></nav>
+<nav class="tabs"><button id="tab_ppt" class="tab on">📊 Lesson → PPT</button><button id="tab_qp" class="tab">📝 Question Paper</button><button id="tab_sm" class="tab">👗 Mariyam's Outfits</button></nav>
 <main>
 <div id="tabPPT">
   <section class="card">
@@ -166,6 +166,10 @@
     <p class="note" id="noteP">Preview below. Click any text to correct it. Click a picture for a new one; hover it for ◀ ▶ (go back to an earlier picture), “✨ new AI”, “⤒ my picture”, “🔍 search” or “G Google”. Fun cartoon pictures keep arriving in the background – you can download any time.</p>
     <div id="slides"></div>
   </section>
+</div>
+<div id="tabSM" hidden style="max-width:1180px;margin:0 auto;padding:12px 18px">
+  <p style="margin:0 0 10px;font-size:14px;color:var(--muted)">Clothes picked for your skin tone, height and budget, from real Indian stores. <a id="smFull" href="https://htmlpreview.github.io/?https://github.com/Tahamerchant7861/For-mariyam/blob/main/stylematch/index.html" target="_blank" rel="noopener">Open full screen ↗</a></p>
+  <iframe id="smFrame" title="Mariyam's Outfits" style="width:100%;height:calc(100vh - 150px);min-height:600px;border:1px solid var(--line);border-radius:12px;background:#fff" allow="clipboard-write"></iframe>
 </div>
 <div id="tabQP" hidden>
   <section class="card">
@@ -2246,8 +2250,9 @@ $('#o_ai').onchange = () => { if (!S.slides.length) return; if (aiOn()) { AI.off
 }));
 </script>
 <script>
-document.getElementById('tab_ppt').onclick = () => { tabPPT.hidden = false; tabQP.hidden = true; tab_ppt.classList.add('on'); tab_qp.classList.remove('on'); };
-document.getElementById('tab_qp').onclick = () => { tabPPT.hidden = true; tabQP.hidden = false; tab_qp.classList.add('on'); tab_ppt.classList.remove('on'); };
+document.getElementById('tab_ppt').onclick = () => { tabPPT.hidden = false; tabQP.hidden = true; tabSM.hidden = true; tab_ppt.classList.add('on'); tab_qp.classList.remove('on'); tab_sm.classList.remove('on'); };
+document.getElementById('tab_qp').onclick = () => { tabPPT.hidden = true; tabQP.hidden = false; tabSM.hidden = true; tab_qp.classList.add('on'); tab_ppt.classList.remove('on'); tab_sm.classList.remove('on'); };
+document.getElementById('tab_sm').onclick = () => { tabPPT.hidden = true; tabQP.hidden = true; tabSM.hidden = false; tab_sm.classList.add('on'); tab_ppt.classList.remove('on'); tab_qp.classList.remove('on'); const f = document.getElementById('smFrame'); if (!f.src) f.src = 'https://htmlpreview.github.io/?https://github.com/Tahamerchant7861/For-mariyam/blob/main/stylematch/index.html'; };
 </script>
 <script>
 /* ===================== QUESTION PAPER MAKER ===================== */
