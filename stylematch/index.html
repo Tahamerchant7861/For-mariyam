@@ -337,6 +337,8 @@ cv.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pos(e);drag.x1=
 cv.addEventListener('pointerup',()=>{if(drag){const n=norm(drag);box=n.w>20&&n.h>20?drag:null;drag=null;draw();$('simReset').hidden=!box}});
 $('simReset').onclick=()=>{box=null;draw();$('simReset').hidden=true};
 $('simFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{img=im;const k=Math.min(1,900/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;box=null;cv.hidden=false;$('simLabel').hidden=true;draw();$('simGo').disabled=false;$('simReset').hidden=true;$('simHint').textContent='Now drag a box around the clothing piece, then tap Find similar.'};im.src=URL.createObjectURL(f)});
+// test hook: page#simtest=<image link> loads that picture like an upload
+{const m=location.hash.match(/simtest=([^&]+)/);if(m){const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{img=im;const k=Math.min(1,900/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;cv.hidden=false;$('simLabel').hidden=true;draw();$('simGo').disabled=false};im.src=decodeURIComponent(m[1])}}
 async function loadAll(){
  if(!ids){st.textContent='Loading product photo fingerprints…';const t='?t='+Math.floor(Date.now()/6e5);const j=await (await fetch(BASE+'emb.json'+t)).json();const b=await (await fetch(BASE+'emb.bin'+t)).arrayBuffer();ids=j.ids;emb=new Int8Array(b)}
  if(!ext){st.textContent='Loading the image AI (about 25 MB, only the first time)…';T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');T.env.allowLocalModels=false;

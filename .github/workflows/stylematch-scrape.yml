@@ -46,6 +46,7 @@ jobs:
         working-directory: stylematch
         env:
           MINUTES: '80'
+          MAX_NEW: '40000'
         run: |
           npm install --no-audit --no-fund
           node embed.mjs
